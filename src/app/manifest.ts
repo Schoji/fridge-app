@@ -7,8 +7,8 @@ export default function manifest(): MetadataRoute.Manifest {
     description: "Śledź produkty w lodówce i ich daty ważności",
     start_url: "/",
     display: "standalone",
-    background_color: "#f9fafb",
-    theme_color: "#111827",
+    background_color: "#f7f3f8",
+    theme_color: "#897098",
     icons: [
       {
         src: "/icon-192.png",

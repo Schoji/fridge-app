@@ -286,7 +286,7 @@ export default function HomePage() {
       </div>
       </header>
 
-      <div className="max-w-md sm:max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 lg:pt-7 pb-32 md:pb-16">
+      <div className="max-w-md sm:max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 lg:pt-7 pb-44 md:pb-32">
 
         {/* Search + Hermes command: stacked on phones, side by side on wide screens */}
         <div className="grid gap-5 lg:grid-cols-2 lg:gap-4 items-start mb-5">
@@ -442,7 +442,7 @@ export default function HomePage() {
 
       {/* FAB */}
       <motion.div
-        className="fixed bottom-[calc(2rem+env(safe-area-inset-bottom))] right-5 md:hidden"
+        className="fixed z-40 bottom-[calc(6rem+env(safe-area-inset-bottom))] right-5 md:hidden"
         initial={{ scale: 0, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: "spring", stiffness: 260, damping: 20, delay: 0.4 }}

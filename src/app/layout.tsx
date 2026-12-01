@@ -1,5 +1,6 @@
 import type { Metadata, Viewport } from "next";
 import "./globals.css";
+import BottomNav from "./bottom-nav";
 
 export const metadata: Metadata = {
   title: "Lodówka",
@@ -34,7 +35,10 @@ export default function RootLayout({
 }>) {
   return (
     <html lang="pl" className="h-full">
-      <body className="min-h-full bg-tlo text-tekst antialiased">{children}</body>
+      <body className="min-h-full bg-tlo text-tekst antialiased">
+        {children}
+        <BottomNav />
+      </body>
     </html>
   );
 }
