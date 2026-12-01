@@ -7,8 +7,8 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 ## Commands
 
 ```bash
-npm run dev      # start dev server
-npm run build    # production build (requires .env.local with real Supabase credentials)
+npm run dev      # start dev server (data goes to ./data, gitignored)
+npm run build    # production build (no env needed)
 npm run start    # start production server after build
 npx tsc --noEmit # type-check without building
 ```
@@ -17,34 +17,50 @@ No linter or test suite is configured.
 
 ## Architecture
 
-Mobile-first PWA built with **Next.js 16** (Turbopack, App Router), **Tailwind CSS v4**, and **Supabase** (auth + PostgreSQL + Storage).
+Mobile-first PWA built with **Next.js 16** (Turbopack, App Router) and **Tailwind CSS v4**.
+Storage is a single **SQLite** file (`node:sqlite`, built into Node 22) plus a folder of
+product photos, both under `DATA_DIR`. There is **no login**: the app is reachable only
+inside Piotr's tailnet, which is the access control. (Until 2026-12 it used Supabase for
+auth, Postgres and Storage; that was removed.)
 
 ### Next.js 16 specifics (differs from prior versions)
 
-- Route protection lives in `src/proxy.ts` — this is the Next.js 16 replacement for `middleware.ts`. It exports `proxy` (not `middleware`) and uses the same `config.matcher` export.
 - Tailwind v4 is configured via `postcss.config.mjs` only — there is no `tailwind.config.js`. Custom tokens go in `globals.css` under `@theme`.
+- Dynamic route params are a Promise (`{ params }: { params: Promise<{ id: string }> }`).
 
-### Supabase integration
+### Data layer — `src/lib/db.ts`
 
-Two client factories:
-- `src/lib/supabase-client.ts` — `createBrowserClient` for use inside client components (event handlers and `useEffect` only, **never at module/render level** — SSR pre-render will throw without real env vars)
-- `src/lib/supabase-server.ts` — `createServerClient` with cookie store for Server Components and the proxy
+- `DATA_DIR` (env; default `./data`, `/data` in the Docker image) holds `fridge.db` and `images/`.
+- `getDb()` opens the DB lazily (WAL), creates `images/` and the schema:
 
-Auth is email/password via Supabase Auth. All pages are `'use client'` and publicly pre-rendered as static shells; data is fetched client-side after hydration.
+```sql
+CREATE TABLE products (
+  id TEXT PRIMARY KEY,               -- UUID
+  name TEXT NOT NULL,
+  expiration_date TEXT NOT NULL,     -- YYYY-MM-DD
+  image_file TEXT,                   -- file name in DATA_DIR/images, or NULL
+  quantity INTEGER NOT NULL DEFAULT 1 CHECK (quantity >= 1),
+  created_at TEXT NOT NULL           -- ISO timestamp
+);
+```
 
-### Data flow
-
-`src/proxy.ts` runs on every request, refreshes the Supabase session cookie, and redirects unauthenticated users to `/login`. The three app routes are:
+### Routes
 
 | Route | File | Purpose |
 |---|---|---|
-| `/` | `src/app/page.tsx` | Product list, sorted by `expiration_date ASC` |
+| `/` | `src/app/page.tsx` | Product list, sorted by `expiration_date ASC`; refreshes every 5 s and on focus |
 | `/add` | `src/app/add/page.tsx` | Add product form; the photo (first field) is read by Hermes to prefill name, date and quantity |
-| `/login` | `src/app/login/page.tsx` | Shared-account sign-in |
+| `GET/POST /api/products` | `src/app/api/products/route.ts` | List / add (multipart: `name`, `expiration_date`, `quantity`, optional `image`) |
+| `PATCH/DELETE /api/products/[id]` | `src/app/api/products/[id]/route.ts` | Set `quantity` (JSON) / delete row and its photo |
+| `GET /api/images/[file]` | `src/app/api/images/[file]/route.ts` | Serves a stored photo (UUID names only, cached immutable) |
 
-### Image uploads
+All pages are `'use client'`, pre-rendered as static shells, and fetch data after hydration.
 
-`/add` compresses images client-side via `browser-image-compression` (max 0.5 MB / 1200 px) before uploading to the `product-images` Supabase Storage bucket. The full public URL is stored in `products.image_url`. Deletion removes both the DB row and the storage object (path extracted by splitting on `/product-images/`).
+### Images
+
+`/add` compresses images client-side via `browser-image-compression` (max 0.5 MB / 1200 px);
+`POST /api/products` writes the file to `DATA_DIR/images/<uuid>.<ext>`. `next/image` runs
+with `images.unoptimized` — photos are already small.
 
 ### Expiry color logic
 
@@ -53,33 +69,21 @@ Computed from `expiration_date` in `src/app/page.tsx`:
 - **Orange** — 0–3 days from today
 - **No accent** — 4+ days away
 
-### Required Supabase setup
+### Environment
 
-```sql
-CREATE TABLE products (
-  id uuid DEFAULT gen_random_uuid() PRIMARY KEY,
-  name text NOT NULL,
-  expiration_date date NOT NULL,
-  image_url text,
-  quantity integer NOT NULL DEFAULT 1 CHECK (quantity >= 1),
-  created_at timestamptz DEFAULT now()
-);
-ALTER TABLE products ENABLE ROW LEVEL SECURITY;
-CREATE POLICY "authenticated_full_access" ON products
-  FOR ALL USING (auth.role() = 'authenticated');
 ```
-
-Storage: one **public** bucket named `product-images`.
-
-Environment variables (copy `.env.local.example` → `.env.local`):
-```
-NEXT_PUBLIC_SUPABASE_URL=
-NEXT_PUBLIC_SUPABASE_ANON_KEY=
-SUPABASE_SERVICE_ROLE_KEY=   # server-only, for /api/fridge-status
-HERMES_API_TOKEN=            # bearer token Hermes must send
-HERMES_V1_KEY=               # server-only, key for Hermes' /v1 API (photo recognition)
+DATA_DIR=                    # optional, default ./data
+HERMES_API_TOKEN=            # bearer token Hermes must send to /api/fridge-status
+HERMES_V1_KEY=               # key for Hermes' /v1 API (photo recognition)
 HERMES_V1_URL=               # optional, default http://192.168.122.10:8642 (hermes VM, reachable from the container on construct)
 ```
+
+### Deployment
+
+Jenkins job `fridge-app` on construct polls GitHub every minute; a push to `main` builds the
+image and replaces the container (`Jenkinsfile`). The container publishes `127.0.0.1:3000`
+only and bind-mounts `/home/schoji/docker/fridge-companion/data` → `/data`. HTTPS inside the
+tailnet comes from `tailscale serve` on construct: `https://construct.tail3c95fb.ts.net`.
 
 ## Hermes integration (`/api/fridge-status`)
 
@@ -90,10 +94,6 @@ channels (Telegram/Slack/etc.).
 - `src/app/api/fridge-status/route.ts` — `GET` route handler. Auth via
   `Authorization: Bearer $HERMES_API_TOKEN`. Optional `?within=N` overrides the
   3-day "expiring soon" horizon.
-- `src/lib/supabase-admin.ts` — service-role client (bypasses RLS, no user
-  session). **Server-only**; never import into a client component.
-- `src/proxy.ts` matcher excludes `api` so the unauthenticated endpoint isn't
-  redirected to `/login`.
 - Day counts are anchored to `Europe/Warsaw` to match the browser-local UI.
 
 Response shape: `{ generated_at, summary{total,expired,expiring_soon,fresh,within_days}, items[], expired[], expiring_soon[], message }`.
@@ -101,7 +101,7 @@ Response shape: `{ generated_at, summary{total,expired,expiring_soon,fresh,withi
 `message` is a ready-to-send Polish summary listing every product, which Hermes can forward verbatim.
 
 ```bash
-curl -H "Authorization: Bearer $HERMES_API_TOKEN" https://<host>/api/fridge-status
+curl -H "Authorization: Bearer $HERMES_API_TOKEN" https://construct.tail3c95fb.ts.net/api/fridge-status
 ```
 
 ## Photo recognition (`/api/recognize`)
@@ -112,7 +112,6 @@ forwards it as an `image_url` data URL to Hermes' OpenAI-compatible
 `POST $HERMES_V1_URL/v1/chat/completions` (`model: "hermes-agent"`). Hermes runs on
 Piotr's subscription, so there is no paid model API key in this app.
 
-- Auth: the route checks the Supabase session itself (`/api` is outside the proxy matcher).
 - The system prompt asks for one JSON object `{name, expiration_date, date_estimated, quantity}`;
   when no date is visible Hermes estimates a typical shelf life and sets `date_estimated: true`.
   The route validates the JSON (real calendar date, quantity 1–99) before returning it.

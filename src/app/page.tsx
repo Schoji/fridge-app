@@ -3,9 +3,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
-import { useRouter } from "next/navigation";
 import { motion, AnimatePresence } from "framer-motion";
-import { createClient } from "@/lib/supabase-client";
 
 type Product = {
   id: string;
@@ -133,8 +131,6 @@ export default function HomePage() {
   const [deleting, setDeleting] = useState<string | null>(null);
   const [imageModal, setImageModal] = useState<string | null>(null);
   const [searchQuery, setSearchQuery] = useState("");
-  const router = useRouter();
-
   const stats = useMemo(() => {
     const expiring = products.filter(
       (p) => daysUntilExpiry(p.expiration_date) <= 3
@@ -154,18 +150,16 @@ export default function HomePage() {
   }, [products, searchQuery]);
 
   const loadProducts = useCallback(async () => {
-    const supabase = createClient();
-    const { data, error } = await supabase
-      .from("products")
-      .select("id, name, expiration_date, image_url, quantity")
-      .order("expiration_date", { ascending: true });
-
-    if (!error) setProducts(sortProducts(data ?? []));
+    try {
+      const res = await fetch("/api/products", { cache: "no-store" });
+      if (res.ok) setProducts(sortProducts(await res.json()));
+    } catch {
+      // keep the last known list; next refresh will retry
+    }
     setLoading(false);
   }, []);
 
   useEffect(() => {
-    const supabase = createClient();
     void loadProducts();
 
     function refreshVisibleList() {
@@ -173,38 +167,6 @@ export default function HomePage() {
         void loadProducts();
       }
     }
-
-    const channel = supabase
-      .channel("products-live-list")
-      .on<Product>(
-        "postgres_changes",
-        { event: "*", schema: "public", table: "products" },
-        (payload) => {
-          setProducts((current) => {
-            if (payload.eventType === "DELETE") {
-              return current.filter((product) => product.id !== payload.old.id);
-            }
-
-            const incoming = payload.new;
-            if (!incoming?.id) return current;
-
-            const withoutIncoming = current.filter(
-              (product) => product.id !== incoming.id
-            );
-            return sortProducts([...withoutIncoming, incoming]);
-          });
-        }
-      )
-      .subscribe((status) => {
-        if (
-          status === "SUBSCRIBED" ||
-          status === "CHANNEL_ERROR" ||
-          status === "TIMED_OUT" ||
-          status === "CLOSED"
-        ) {
-          void loadProducts();
-        }
-      });
 
     window.addEventListener("focus", refreshVisibleList);
     document.addEventListener("visibilitychange", refreshVisibleList);
@@ -217,20 +179,12 @@ export default function HomePage() {
       window.removeEventListener("focus", refreshVisibleList);
       document.removeEventListener("visibilitychange", refreshVisibleList);
       window.clearInterval(refreshInterval);
-      void supabase.removeChannel(channel);
     };
   }, [loadProducts]);
 
   async function removeProduct(product: Product) {
     setDeleting(product.id);
-    const supabase = createClient();
-
-    if (product.image_url) {
-      const path = product.image_url.split("/product-images/")[1];
-      if (path) await supabase.storage.from("product-images").remove([path]);
-    }
-
-    await supabase.from("products").delete().eq("id", product.id);
+    await fetch(`/api/products/${product.id}`, { method: "DELETE" });
     setProducts((prev) => prev.filter((p) => p.id !== product.id));
     setDeleting(null);
   }
@@ -240,6 +194,14 @@ export default function HomePage() {
     await removeProduct(product);
   }
 
+  async function setQuantity(id: string, quantity: number) {
+    await fetch(`/api/products/${id}`, {
+      method: "PATCH",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify({ quantity }),
+    });
+  }
+
   async function handleIncrement(product: Product) {
     const nextQuantity = product.quantity + 1;
     setProducts((prev) =>
@@ -247,10 +209,7 @@ export default function HomePage() {
         p.id === product.id ? { ...p, quantity: nextQuantity } : p
       )
     );
-    await createClient()
-      .from("products")
-      .update({ quantity: nextQuantity })
-      .eq("id", product.id);
+    await setQuantity(product.id, nextQuantity);
   }
 
   async function handleDecrement(product: Product) {
@@ -266,15 +225,7 @@ export default function HomePage() {
         p.id === product.id ? { ...p, quantity: nextQuantity } : p
       )
     );
-    await createClient()
-      .from("products")
-      .update({ quantity: nextQuantity })
-      .eq("id", product.id);
-  }
-
-  async function handleSignOut() {
-    await createClient().auth.signOut();
-    router.push("/login");
+    await setQuantity(product.id, nextQuantity);
   }
 
   if (loading) {
@@ -301,12 +252,6 @@ export default function HomePage() {
               Lodówka
             </h1>
           </div>
-          <button
-            onClick={handleSignOut}
-            className="text-sm text-[#666] mt-2 active:text-gray-300"
-          >
-            Wyloguj
-          </button>
         </motion.div>
 
         {/* Stats */}

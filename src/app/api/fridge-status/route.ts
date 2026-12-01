@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createAdminClient } from "@/lib/supabase-admin";
+import { listProducts } from "@/lib/db";
 
 // Never prerender — always read live data at request time.
 export const dynamic = "force-dynamic";
@@ -128,18 +128,8 @@ export async function GET(request: NextRequest) {
   );
   const soonDays = Number.isFinite(within) && within >= 0 ? within : DEFAULT_SOON_DAYS;
 
-  const supabase = createAdminClient();
-  const { data, error } = await supabase
-    .from("products")
-    .select("name, expiration_date, quantity")
-    .order("expiration_date", { ascending: true });
-
-  if (error) {
-    return NextResponse.json({ error: error.message }, { status: 502 });
-  }
-
   const todayUTC = todayInWarsawUTC();
-  const rows = (data ?? []) as ProductRow[];
+  const rows: ProductRow[] = listProducts();
 
   const items: Item[] = rows.map((row) => {
     const days = daysUntil(row.expiration_date, todayUTC);

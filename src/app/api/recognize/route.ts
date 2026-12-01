@@ -1,5 +1,4 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { createClient } from "@/lib/supabase-server";
 
 // Reads a product photo through Hermes (OpenAI-compatible /v1 API on the
 // `hermes` VM) and returns the product name + expiration date, so the /add
@@ -96,15 +95,6 @@ function parseResult(text: string): Recognized | null {
 }
 
 export async function POST(request: NextRequest) {
-  // /api is excluded from the auth proxy, so check the session here.
-  const supabase = await createClient();
-  const {
-    data: { user },
-  } = await supabase.auth.getUser();
-  if (!user) {
-    return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
-  }
-
   const key = process.env.HERMES_V1_KEY;
   if (!key) {
     return NextResponse.json(

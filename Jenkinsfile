@@ -10,29 +10,17 @@ pipeline {
   environment {
     IMAGE_NAME = 'fridge-companion'
     CONTAINER_NAME = 'fridge-companion'
-    // Host port -> container port 3000. Change the left side to expose elsewhere.
-    HOST_PORT = '3000'
+    // Published on the host's loopback only; `tailscale serve` on construct
+    // gives it HTTPS at https://construct.tail3c95fb.ts.net (tailnet only).
+    HOST_PORT = '127.0.0.1:3000'
+    // SQLite database + product photos (host path, bind-mounted to /data).
+    DATA_DIR = '/home/schoji/docker/fridge-companion/data'
   }
 
   stages {
     stage('Checkout') {
       steps {
         checkout scm
-      }
-    }
-
-    stage('Check credentials') {
-      steps {
-        withCredentials([
-          string(credentialsId: 'supabase-url', variable: 'SUPABASE_URL'),
-          string(credentialsId: 'supabase-anon-key', variable: 'SUPABASE_ANON_KEY'),
-        ]) {
-          sh '''
-            test -n "$SUPABASE_URL"
-            test -n "$SUPABASE_ANON_KEY"
-            echo "Credentials loaded"
-          '''
-        }
       }
     }
 
@@ -53,21 +41,12 @@ pipeline {
 
     stage('Build image') {
       steps {
-        withCredentials([
-          string(credentialsId: 'supabase-url', variable: 'NEXT_PUBLIC_SUPABASE_URL'),
-          string(credentialsId: 'supabase-anon-key', variable: 'NEXT_PUBLIC_SUPABASE_ANON_KEY'),
-        ]) {
-          // NEXT_PUBLIC_* must be passed as build args — they are inlined
-          // into the client bundle at build time, not read at runtime.
-          sh '''
-            docker build \
-              --build-arg NEXT_PUBLIC_SUPABASE_URL="$NEXT_PUBLIC_SUPABASE_URL" \
-              --build-arg NEXT_PUBLIC_SUPABASE_ANON_KEY="$NEXT_PUBLIC_SUPABASE_ANON_KEY" \
-              -t "$IMAGE_NAME:$BUILD_NUMBER" \
-              -t "$IMAGE_NAME:latest" \
-              .
-          '''
-        }
+        sh '''
+          docker build \
+            -t "$IMAGE_NAME:$BUILD_NUMBER" \
+            -t "$IMAGE_NAME:latest" \
+            .
+        '''
       }
     }
 
@@ -79,20 +58,23 @@ pipeline {
         // command line or in `docker inspect` history.
         withCredentials([
           string(credentialsId: 'hermes-api-token', variable: 'HERMES_API_TOKEN'),
-          string(credentialsId: 'supabase-service-role-key', variable: 'SUPABASE_SERVICE_ROLE_KEY'),
           // Key for Hermes' /v1 API (API_SERVER_KEY in the hermes VM's ~/.hermes/.env),
           // used by /api/recognize to read product photos.
           string(credentialsId: 'hermes-v1-key', variable: 'HERMES_V1_KEY'),
         ]) {
           // Replace the running container with the freshly built image.
           sh '''
+            # The app runs as uid 1001 and must own the data dir.
+            docker run --rm --user 0 --entrypoint chown \
+              -v "$DATA_DIR":/data "$IMAGE_NAME:latest" -R 1001:1001 /data
+
             docker rm -f "$CONTAINER_NAME" 2>/dev/null || true
             docker run -d \
               --name "$CONTAINER_NAME" \
               --restart unless-stopped \
               -p "$HOST_PORT":3000 \
+              -v "$DATA_DIR":/data \
               -e HERMES_API_TOKEN \
-              -e SUPABASE_SERVICE_ROLE_KEY \
               -e HERMES_V1_KEY \
               "$IMAGE_NAME:latest"
           '''
@@ -102,18 +84,15 @@ pipeline {
 
     stage('Health check') {
       steps {
-        // Jenkins runs inside a container — localhost here is Jenkins, not the host.
-        // Reach the host via its Docker bridge gateway IP.
+        // The port is bound to the host's loopback, which Jenkins (itself a
+        // container) can't reach — check from inside the app container.
         sh '''
-          HOST_IP=$(ip route show default 2>/dev/null | awk 'NR==1{print $3}')
-          : "${HOST_IP:=172.17.0.1}"
           for i in $(seq 1 15); do
-            code=$(curl -s -o /dev/null -w "%{http_code}" "http://${HOST_IP}:${HOST_PORT}/login" || true)
-            if [ "$code" = "200" ]; then
-              echo "App is up (/login -> $code)"
+            if docker exec "$CONTAINER_NAME" wget -q -O /dev/null http://127.0.0.1:3000/api/products; then
+              echo "App is up (/api/products OK)"
               exit 0
             fi
-            echo "Waiting for app... ($i) got: $code"
+            echo "Waiting for app... ($i)"
             sleep 2
           done
           echo "App did not become healthy in time"
@@ -126,7 +105,7 @@ pipeline {
 
   post {
     success {
-      echo "Deployed $IMAGE_NAME:$BUILD_NUMBER on http://localhost:${HOST_PORT}"
+      echo "Deployed $IMAGE_NAME:$BUILD_NUMBER on http://${HOST_PORT}"
     }
     failure {
       script {

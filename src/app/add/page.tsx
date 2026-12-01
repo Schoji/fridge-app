@@ -5,7 +5,6 @@ import { useRouter } from "next/navigation";
 import Image from "next/image";
 import { motion } from "framer-motion";
 import imageCompression from "browser-image-compression";
-import { createClient } from "@/lib/supabase-client";
 
 function BackIcon() {
   return (
@@ -107,36 +106,12 @@ export default function AddPage() {
   }, [knownProductNames, name]);
 
   useEffect(() => {
-    const supabase = createClient();
-
-    supabase
-      .from("products")
-      .select("name")
-      .order("name", { ascending: true })
-      .then(({ data, error: namesError }) => {
-        if (!namesError) {
-          setKnownProductNames(uniqueSortedNames((data ?? []).map((p) => p.name)));
-        }
-      });
-
-    const channel = supabase
-      .channel("product-name-suggestions")
-      .on<ProductName>(
-        "postgres_changes",
-        { event: "INSERT", schema: "public", table: "products" },
-        (payload) => {
-          const newName = payload.new?.name;
-          if (!newName) return;
-          setKnownProductNames((current) =>
-            uniqueSortedNames([...current, newName])
-          );
-        }
+    fetch("/api/products", { cache: "no-store" })
+      .then((res) => (res.ok ? res.json() : []))
+      .then((products: ProductName[]) =>
+        setKnownProductNames(uniqueSortedNames(products.map((p) => p.name)))
       )
-      .subscribe();
-
-    return () => {
-      void supabase.removeChannel(channel);
-    };
+      .catch(() => {});
   }, []);
 
   useEffect(() => {
@@ -255,39 +230,22 @@ export default function AddPage() {
       return;
     }
 
-    const supabase = createClient();
-    let imageUrl: string | null = null;
+    const body = new FormData();
+    body.append("name", trimmedName);
+    body.append("expiration_date", expirationDate);
+    body.append("quantity", String(quantity));
+    if (imageFile) body.append("image", imageFile, imageFile.name || "photo.jpg");
 
-    if (imageFile) {
-      const ext = imageFile.name.split(".").pop() ?? "jpg";
-      const filename = `${crypto.randomUUID()}.${ext}`;
-
-      const { error: uploadError } = await supabase.storage
-        .from("product-images")
-        .upload(filename, imageFile, { contentType: imageFile.type });
-
-      if (uploadError) {
-        setError("Nie udało się wysłać zdjęcia. Spróbuj ponownie.");
+    try {
+      const res = await fetch("/api/products", { method: "POST", body });
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        setError(data?.error ?? "Nie udało się zapisać produktu. Spróbuj ponownie.");
         setLoading(false);
         return;
       }
-
-      const { data: urlData } = supabase.storage
-        .from("product-images")
-        .getPublicUrl(filename);
-
-      imageUrl = urlData.publicUrl;
-    }
-
-    const { error: insertError } = await supabase.from("products").insert({
-      name: trimmedName,
-      expiration_date: expirationDate,
-      image_url: imageUrl,
-      quantity,
-    });
-
-    if (insertError) {
-      setError("Nie udało się zapisać produktu. Spróbuj ponownie.");
+    } catch {
+      setError("Brak połączenia z lodówką. Spróbuj ponownie.");
       setLoading(false);
       return;
     }

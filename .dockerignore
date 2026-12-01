@@ -13,3 +13,4 @@ Jenkinsfile
 .idea
 *.md
 .mcp.json
+data

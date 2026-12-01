@@ -14,12 +14,6 @@ WORKDIR /app
 COPY --from=deps /app/node_modules ./node_modules
 COPY . .
 
-# NEXT_PUBLIC_* vars are inlined into the bundle at build time,
-# so they must be present during `next build`, not just at runtime.
-ARG NEXT_PUBLIC_SUPABASE_URL
-ARG NEXT_PUBLIC_SUPABASE_ANON_KEY
-ENV NEXT_PUBLIC_SUPABASE_URL=$NEXT_PUBLIC_SUPABASE_URL
-ENV NEXT_PUBLIC_SUPABASE_ANON_KEY=$NEXT_PUBLIC_SUPABASE_ANON_KEY
 ENV NEXT_TELEMETRY_DISABLED=1
 
 RUN npm run build
@@ -31,10 +25,15 @@ ENV NODE_ENV=production
 ENV NEXT_TELEMETRY_DISABLED=1
 ENV PORT=3000
 ENV HOSTNAME=0.0.0.0
+# SQLite database + product photos live here (bind-mounted from the host).
+ENV DATA_DIR=/data
+# node:sqlite is still flagged experimental in Node 22; silence the warning.
+ENV NODE_OPTIONS=--disable-warning=ExperimentalWarning
 
 # Run as non-root
 RUN addgroup --system --gid 1001 nodejs \
-  && adduser --system --uid 1001 nextjs
+  && adduser --system --uid 1001 nextjs \
+  && mkdir -p /data && chown nextjs:nodejs /data
 
 # Standalone output bundles only the files needed to run the server.
 COPY --from=builder /app/public ./public
