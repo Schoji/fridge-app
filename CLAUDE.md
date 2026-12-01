@@ -51,8 +51,9 @@ CREATE TABLE products (
 | `/` | `src/app/page.tsx` | Product list, sorted by `expiration_date ASC`; refreshes every 5 s and on focus |
 | `/add` | `src/app/add/page.tsx` | Add product form; the photo (first field) is read by Hermes to prefill name, date and quantity |
 | `GET/POST /api/products` | `src/app/api/products/route.ts` | List / add (multipart: `name`, `expiration_date`, `quantity`, optional `image`) |
-| `PATCH/DELETE /api/products/[id]` | `src/app/api/products/[id]/route.ts` | Set `quantity` (JSON) / delete row and its photo |
+| `PATCH/DELETE /api/products/[id]` | `src/app/api/products/[id]/route.ts` | Update any of `name`, `expiration_date`, `quantity` (JSON) / delete row and its photo |
 | `GET /api/images/[file]` | `src/app/api/images/[file]/route.ts` | Serves a stored photo (UUID names only, cached immutable) |
+| `POST /api/command` | `src/app/api/command/route.ts` | Free-text command box on `/` → Hermes proposes changes (JSON `{text}` → `{reply, changes[]}`); **writes nothing** |
 
 All pages are `'use client'`, pre-rendered as static shells, and fetch data after hydration.
 
@@ -121,3 +122,22 @@ Piotr's subscription, so there is no paid model API key in this app.
   (`DELETE /api/sessions/{X-Hermes-Session-Id}`) so photos don't clutter Hermes' history.
 - Typical latency ~5–6 s. The form only overwrites fields the user hasn't typed into,
   and ignores answers for a photo that has since been replaced or removed.
+
+## Command box (`/api/command`, `src/app/command-box.tsx`)
+
+A text field on the main page under the search ("zjadłem 2 skyry", "wywal majonez",
+"ser ważny do piątku", "dodaj mleko do niedzieli", "co się kończy?"). The route sends
+Hermes the numbered inventory + the command and asks for JSON
+`{reply, ops:[{op:update|delete|add, nr, ...}]}`; it maps `nr` back to product ids,
+validates every op (dates, quantities 1–999, quantity 0 → delete, one op per product,
+no-op updates dropped) and returns `{reply, changes}` with before/after snapshots.
+
+Nothing is written by the route. The box shows the reply and the proposed changes;
+**Zastosuj** applies them one by one through the normal `PATCH`/`DELETE`/`POST`
+product endpoints, then reloads the list. A question without changes shows just the
+reply with an OK button.
+
+Why the round trip: Hermes is a full agent with shell tools and the `/v1` API has no
+per-request way to disable them, so Hermes only ever returns JSON and never touches
+the data. Both Hermes calls go through `src/lib/hermes.ts` (`askHermes`, which also
+deletes the Hermes session afterwards).

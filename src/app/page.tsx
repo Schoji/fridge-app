@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { motion, AnimatePresence } from "framer-motion";
+import CommandBox from "./command-box";
 
 type Product = {
   id: string;
@@ -302,6 +303,15 @@ export default function HomePage() {
               <ClearIcon />
             </button>
           )}
+        </motion.div>
+
+        {/* Free-text command for Hermes */}
+        <motion.div
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          transition={{ duration: 0.3, delay: 0.3 }}
+        >
+          <CommandBox onApplied={() => void loadProducts()} />
         </motion.div>
 
         {/* Section label */}
