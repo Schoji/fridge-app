@@ -230,14 +230,14 @@ export default function HomePage() {
 
   if (loading) {
     return (
-      <div className="min-h-screen flex items-center justify-center bg-[#111213]">
+      <div className="min-h-[60dvh] flex items-center justify-center">
         <span className="text-[#555] text-sm">Ładowanie...</span>
       </div>
     );
   }
 
   return (
-    <div className="min-h-screen bg-[#111213]">
+    <div>
       <div className="max-w-md mx-auto px-4 pt-14 pb-32">
         {/* Header */}
         <motion.div

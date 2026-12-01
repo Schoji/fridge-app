@@ -6,4 +6,20 @@
 
 body {
   padding-top: env(safe-area-inset-top);
+  /* Safety net: nothing should ever scroll sideways on a phone. */
+  overflow-x: clip;
+}
+
+/* iOS Safari gives date inputs an intrinsic min-width (wider than a phone
+   column) and centres the value; reset both so it behaves like a text field. */
+input[type="date"] {
+  -webkit-appearance: none;
+  appearance: none;
+  display: block;
+  min-width: 0;
+  max-width: 100%;
+  min-height: 3.375rem; /* same height as the text inputs, even when empty */
+}
+input[type="date"]::-webkit-date-and-time-value {
+  text-align: left;
 }

@@ -254,7 +254,7 @@ export default function AddPage() {
   }
 
   return (
-    <div className="min-h-screen bg-[#111213]">
+    <div>
       <div className="max-w-md mx-auto px-5 pt-14 pb-10">
         {/* Header */}
         <motion.div
