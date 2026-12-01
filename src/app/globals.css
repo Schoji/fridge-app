@@ -1,11 +1,60 @@
 @import "tailwindcss";
 
+/* Colour scheme taken from Maja's "Lodówka" prototype: everything is built
+   around the lilac #897098. Light by default, darker lilac when the phone is
+   in dark mode. Use the Tailwind names below (bg-karta, text-szary, …). */
+:root {
+  color-scheme: light dark;
+  --fiolet: #897098; /* brand: header, primary buttons */
+  --ciemny: #5f4b6e; /* headings / text on light lilac */
+  --jasny: #ebe3f0; /* light lilac surfaces */
+  --tlo: #f7f3f8; /* page background */
+  --karta: #ffffff; /* cards, inputs */
+  --tekst: #2f2537;
+  --szary: #948a9b; /* secondary text */
+  --ramka: #ece4f0; /* borders */
+  --swieze: #84ab91;
+  --konczy: #dfae5f;
+  --po: #cf768a;
+  --cien: rgba(95, 75, 110, 0.07);
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --ciemny: #b9a2c9;
+    --jasny: #3d3347;
+    --tlo: #1c1821;
+    --karta: #2a2431;
+    --tekst: #f3ecf6;
+    --szary: #ab9fb3;
+    --ramka: #3a3142;
+    --cien: rgba(0, 0, 0, 0.25);
+  }
+}
+
+@theme inline {
+  --color-fiolet: var(--fiolet);
+  --color-ciemny: var(--ciemny);
+  --color-jasny: var(--jasny);
+  --color-tlo: var(--tlo);
+  --color-karta: var(--karta);
+  --color-tekst: var(--tekst);
+  --color-szary: var(--szary);
+  --color-ramka: var(--ramka);
+  --color-swieze: var(--swieze);
+  --color-konczy: var(--konczy);
+  --color-po: var(--po);
+  --color-fab: #5f4b6e; /* same in both themes, like the prototype */
+  --shadow-karta: 0 4px 16px var(--cien);
+}
+
 * {
   -webkit-tap-highlight-color: transparent;
 }
 
 body {
-  padding-top: env(safe-area-inset-top);
+  /* The safe-area top inset is handled per page: the main page's lilac
+     header runs under the status bar. */
   /* Safety net: nothing should ever scroll sideways on a phone. */
   overflow-x: clip;
 }

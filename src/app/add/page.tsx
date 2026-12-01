@@ -255,7 +255,7 @@ export default function AddPage() {
 
   return (
     <div>
-      <div className="max-w-md md:max-w-3xl mx-auto px-5 md:px-8 pt-14 md:pt-12 pb-10">
+      <div className="max-w-md md:max-w-3xl mx-auto px-5 md:px-8 pt-[calc(3.5rem+env(safe-area-inset-top))] md:pt-[calc(3rem+env(safe-area-inset-top))] pb-10">
         {/* Header */}
         <motion.div
           className="flex items-center gap-3 mb-8"
@@ -265,12 +265,12 @@ export default function AddPage() {
         >
           <button
             onClick={() => router.back()}
-            className="text-[#666] hover:text-gray-300 active:text-gray-300 -ml-1 p-1"
+            className="text-ciemny hover:text-fiolet active:text-fiolet -ml-1 p-1"
             aria-label="Wróć"
           >
             <BackIcon />
           </button>
-          <h1 className="text-2xl font-semibold text-white">
+          <h1 className="text-2xl font-bold text-ciemny">
             Dodaj produkt
           </h1>
         </motion.div>
@@ -284,9 +284,9 @@ export default function AddPage() {
         >
           {/* Photo */}
           <div>
-            <label className="block text-sm font-medium text-[#666] mb-1.5">
+            <label className="block text-xs font-bold text-szary mb-1.5">
               Zdjęcie{" "}
-              <span className="text-[#444] font-normal">
+              <span className="text-szary/70 font-normal">
                 (Hermes odczyta nazwę i datę)
               </span>
             </label>
@@ -331,7 +331,7 @@ export default function AddPage() {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={compressing}
-                className="w-full h-36 md:h-auto md:aspect-square rounded-2xl border-2 border-dashed border-[#333] bg-[#1C1D1F] flex flex-col items-center justify-center gap-2 text-[#555] hover:border-[#555] active:border-[#555] disabled:opacity-50"
+                className="w-full h-36 md:h-auto md:aspect-square rounded-[20px] border-[1.5px] border-dashed border-fiolet bg-jasny flex flex-col items-center justify-center gap-2 text-ciemny font-semibold hover:border-solid active:border-solid disabled:opacity-50"
               >
                 <CameraIcon />
                 <span className="text-sm">
@@ -354,10 +354,10 @@ export default function AddPage() {
               <p
                 className={`text-sm mt-2 ${
                   recognizeNote.tone === "error"
-                    ? "text-red-400"
+                    ? "text-po"
                     : recognizeNote.tone === "warn"
-                      ? "text-orange-400"
-                      : "text-[#888]"
+                      ? "text-konczy"
+                      : "text-szary"
                 }`}
               >
                 {recognizeNote.text}
@@ -369,7 +369,7 @@ export default function AddPage() {
           <div className="flex flex-col gap-5">
           {/* Name */}
           <div>
-            <label className="block text-sm font-medium text-[#666] mb-1.5">
+            <label className="block text-xs font-bold text-szary mb-1.5">
               Nazwa
             </label>
             <input
@@ -383,7 +383,7 @@ export default function AddPage() {
               list="product-name-suggestions"
               autoComplete="off"
               required
-              className="w-full px-4 py-3.5 rounded-2xl border border-[#2A2A2D] bg-[#1C1D1F] text-white text-base placeholder:text-[#555] focus:outline-none focus:border-[#444]"
+              className="w-full px-4 py-3.5 rounded-2xl border-[1.5px] border-ramka bg-karta text-tekst text-base placeholder:text-szary focus:outline-none focus:border-fiolet"
             />
             <datalist id="product-name-suggestions">
               {suggestedProductNames.map((productName) => (
@@ -394,7 +394,7 @@ export default function AddPage() {
 
           {/* Expiration date */}
           <div>
-            <label className="block text-sm font-medium text-[#666] mb-1.5">
+            <label className="block text-xs font-bold text-szary mb-1.5">
               Data ważności
             </label>
             <input
@@ -405,14 +405,13 @@ export default function AddPage() {
                 setExpirationDate(e.target.value);
               }}
               required
-              style={{ colorScheme: "dark" }}
-              className="w-full px-4 py-3.5 rounded-2xl border border-[#2A2A2D] bg-[#1C1D1F] text-white text-base focus:outline-none focus:border-[#444]"
+              className="w-full px-4 py-3.5 rounded-2xl border-[1.5px] border-ramka bg-karta text-tekst text-base focus:outline-none focus:border-fiolet"
             />
           </div>
 
           {/* Quantity */}
           <div>
-            <label className="block text-sm font-medium text-[#666] mb-1.5">
+            <label className="block text-xs font-bold text-szary mb-1.5">
               Ilość sztuk
             </label>
             <div className="flex items-center gap-4">
@@ -423,13 +422,13 @@ export default function AddPage() {
                   setQuantity((q) => Math.max(1, q - 1));
                 }}
                 disabled={quantity <= 1}
-                className="w-12 h-12 rounded-2xl border border-[#2A2A2D] bg-[#1C1D1F] text-white text-2xl font-semibold flex items-center justify-center active:bg-[#252628] disabled:opacity-30 disabled:active:bg-[#1C1D1F]"
+                className="w-12 h-12 rounded-2xl border-[1.5px] border-ramka bg-karta text-ciemny text-2xl font-semibold flex items-center justify-center hover:bg-jasny active:bg-jasny disabled:opacity-30 disabled:hover:bg-karta disabled:active:bg-karta"
                 aria-label="Zmniejsz ilość"
               >
                 −
               </button>
               <span
-                className="min-w-[2.5rem] text-center text-2xl font-bold text-white tabular-nums"
+                className="min-w-[2.5rem] text-center text-2xl font-bold text-tekst tabular-nums"
                 aria-live="polite"
               >
                 {quantity}
@@ -440,7 +439,7 @@ export default function AddPage() {
                   quantityIsAuto.current = false;
                   setQuantity((q) => q + 1);
                 }}
-                className="w-12 h-12 rounded-2xl border border-[#2A2A2D] bg-[#1C1D1F] text-white text-2xl font-semibold flex items-center justify-center active:bg-[#252628]"
+                className="w-12 h-12 rounded-2xl border-[1.5px] border-ramka bg-karta text-ciemny text-2xl font-semibold flex items-center justify-center hover:bg-jasny active:bg-jasny"
                 aria-label="Zwiększ ilość"
               >
                 +
@@ -448,12 +447,12 @@ export default function AddPage() {
             </div>
           </div>
 
-          {error && <p className="text-red-400 text-sm">{error}</p>}
+          {error && <p className="text-po text-sm">{error}</p>}
 
           <button
             type="submit"
             disabled={loading || compressing || recognizing}
-            className="w-full py-3.5 rounded-2xl bg-green-500 text-white font-semibold text-base disabled:opacity-50 mt-1 active:scale-[0.98] transition-transform"
+            className="w-full py-4 rounded-[18px] bg-fiolet text-white font-bold text-base disabled:opacity-50 mt-1 active:scale-[0.98] transition-transform shadow-[0_8px_20px_rgba(137,112,152,0.35)]"
           >
             {loading ? "Zapisywanie..." : "Dodaj produkt"}
           </button>

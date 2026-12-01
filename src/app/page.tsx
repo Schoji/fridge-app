@@ -28,18 +28,18 @@ function daysUntilExpiry(dateStr: string): number {
 function StatusBadge({ days }: { days: number }) {
   if (days < 0)
     return (
-      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-red-950 text-red-400 whitespace-nowrap">
+      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-po text-white whitespace-nowrap">
         Pilne!
       </span>
     );
   if (days <= 3)
     return (
-      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#3D2C00] text-amber-400 whitespace-nowrap">
+      <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-konczy text-white whitespace-nowrap">
         Wygasa wkrótce
       </span>
     );
   return (
-    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-[#052E16] text-green-400 whitespace-nowrap">
+    <span className="inline-flex items-center px-2.5 py-1 rounded-full text-[11px] font-semibold bg-swieze text-white whitespace-nowrap">
       Świeży
     </span>
   );
@@ -112,7 +112,7 @@ function NoImageIcon() {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
-      className="w-8 h-8 text-[#555]"
+      className="w-8 h-8"
       viewBox="0 0 24 24"
       fill="none"
       stroke="currentColor"
@@ -232,30 +232,32 @@ export default function HomePage() {
   if (loading) {
     return (
       <div className="min-h-[60dvh] flex items-center justify-center">
-        <span className="text-[#555] text-sm">Ładowanie...</span>
+        <span className="text-szary text-sm">Ładowanie...</span>
       </div>
     );
   }
 
   return (
     <div>
-      <div className="max-w-md sm:max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 lg:pt-12 pb-32 md:pb-16">
+      {/* Lilac header band with the stats */}
+      <header className="bg-fiolet text-white rounded-b-[30px] pt-[calc(1.25rem+env(safe-area-inset-top))] pb-5 lg:pt-[calc(2rem+env(safe-area-inset-top))] lg:pb-7">
+      <div className="max-w-md sm:max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto px-5 sm:px-6 lg:px-8">
         {/* Header */}
         <motion.div
-          className="flex items-end justify-between gap-4 mb-6"
+          className="flex items-end justify-between gap-4 mb-5"
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: "easeOut" }}
         >
           <div>
-            <p className="text-sm text-[#666] leading-none mb-1">Moja</p>
-            <h1 className="text-[2.625rem] font-extrabold leading-none tracking-tight text-white">
+            <p className="text-sm text-white/85 leading-none mb-1.5">Moja</p>
+            <h1 className="text-[2.25rem] lg:text-[2.625rem] font-extrabold leading-none tracking-tight text-white">
               Lodówka
             </h1>
           </div>
           <Link
             href="/add"
-            className="hidden md:inline-flex items-center gap-2 h-11 px-5 rounded-full bg-green-500 text-white text-sm font-semibold hover:bg-green-400 active:scale-95 transition"
+            className="hidden md:inline-flex items-center gap-2 h-11 px-5 rounded-full bg-white text-fab text-sm font-semibold hover:bg-white/90 active:scale-95 transition"
           >
             <span className="text-lg leading-none">+</span>
             Dodaj produkt
@@ -263,24 +265,28 @@ export default function HomePage() {
         </motion.div>
 
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-3 lg:gap-4 mb-5">
+        <div className="grid grid-cols-3 gap-2 lg:gap-3">
           {[
-            { bg: "bg-[#252628]", value: stats.total, label: "Produkty", valueClass: "text-white", labelClass: "text-[#666]" },
-            { bg: "bg-[#2D2600]", value: stats.expiring, label: "Wygasające", valueClass: "text-amber-400", labelClass: "text-amber-600" },
-            { bg: "bg-[#0A2218]", value: stats.fresh, label: "Świeże", valueClass: "text-green-400", labelClass: "text-green-700" },
+            { value: stats.total, label: "Produkty" },
+            { value: stats.expiring, label: "Wygasające" },
+            { value: stats.fresh, label: "Świeże" },
           ].map((stat, i) => (
             <motion.div
               key={stat.label}
-              className={`${stat.bg} rounded-2xl p-4 lg:p-5`}
+              className="bg-white/[0.16] rounded-[15px] px-3 py-2.5 lg:px-4 lg:py-3"
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, delay: 0.08 + i * 0.07, ease: "easeOut" }}
             >
-              <p className={`text-3xl font-bold ${stat.valueClass}`}>{stat.value}</p>
-              <p className={`text-xs mt-1 ${stat.labelClass}`}>{stat.label}</p>
+              <p className="text-2xl lg:text-3xl font-bold text-white leading-tight">{stat.value}</p>
+              <p className="text-[11px] lg:text-xs text-white/90">{stat.label}</p>
             </motion.div>
           ))}
         </div>
+      </div>
+      </header>
+
+      <div className="max-w-md sm:max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-5 lg:pt-7 pb-32 md:pb-16">
 
         {/* Search + Hermes command: stacked on phones, side by side on wide screens */}
         <div className="grid gap-5 lg:grid-cols-2 lg:gap-4 items-start mb-5">
@@ -290,7 +296,7 @@ export default function HomePage() {
           animate={{ opacity: 1 }}
           transition={{ duration: 0.3, delay: 0.28 }}
         >
-          <div className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-[#555]">
+          <div className="pointer-events-none absolute left-4 top-1/2 -translate-y-1/2 text-szary">
             <SearchIcon />
           </div>
           <input
@@ -299,13 +305,13 @@ export default function HomePage() {
             onChange={(e) => setSearchQuery(e.target.value)}
             placeholder="Szukaj produktu"
             aria-label="Szukaj produktu"
-            className="w-full h-12 rounded-full bg-[#252628] pl-11 pr-11 text-sm text-white placeholder:text-[#555] focus:outline-none border-0"
+            className="w-full h-12 rounded-full bg-karta border-[1.5px] border-ramka pl-11 pr-11 text-sm text-tekst placeholder:text-szary focus:outline-none focus:border-fiolet shadow-karta"
           />
           {searchQuery && (
             <button
               type="button"
               onClick={() => setSearchQuery("")}
-              className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[#555] active:text-gray-300"
+              className="absolute right-3 top-1/2 flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-szary hover:text-tekst active:text-tekst"
               aria-label="Wyczyść wyszukiwanie"
             >
               <ClearIcon />
@@ -326,7 +332,7 @@ export default function HomePage() {
         {/* Section label */}
         {products.length > 0 && (
           <motion.p
-            className="text-[11px] font-semibold text-[#555] tracking-[0.12em] uppercase mb-4"
+            className="text-[15px] font-bold text-tekst mb-3 ml-1"
             initial={{ opacity: 0 }}
             animate={{ opacity: 1 }}
             transition={{ duration: 0.3, delay: 0.32 }}
@@ -337,11 +343,11 @@ export default function HomePage() {
 
         {/* Product grid */}
         {products.length === 0 ? (
-          <p className="text-center text-[#555] text-sm py-20">
+          <p className="text-center text-szary text-sm py-20">
             Brak produktów. Dotknij +, aby dodać pierwszy.
           </p>
         ) : visibleProducts.length === 0 ? (
-          <p className="text-center text-[#555] text-sm py-20">
+          <p className="text-center text-szary text-sm py-20">
             Nie znaleziono produktów.
           </p>
         ) : (
@@ -360,7 +366,7 @@ export default function HomePage() {
               return (
                 <motion.div
                   key={product.id}
-                  className="bg-[#1C1D1F] rounded-2xl overflow-hidden"
+                  className="bg-karta rounded-[20px] overflow-hidden shadow-karta"
                   initial={{ opacity: 0, scale: 0.94 }}
                   animate={{ opacity: 1, scale: 1 }}
                   exit={{ opacity: 0, scale: 0.9, transition: { duration: 0.15 } }}
@@ -381,16 +387,16 @@ export default function HomePage() {
                       />
                     </button>
                   ) : (
-                    <div className="w-full aspect-square bg-[#252628] flex flex-col items-center justify-center gap-1.5">
+                    <div className="w-full aspect-square bg-jasny flex flex-col items-center justify-center gap-1.5 text-szary">
                       <NoImageIcon />
-                      <span className="text-xs text-[#555]">Brak zdjęcia</span>
+                      <span className="text-xs text-szary">Brak zdjęcia</span>
                     </div>
                   )}
                   <div className="p-3 pt-2.5">
-                    <p className="font-semibold text-white text-[13px] leading-snug mb-0.5 line-clamp-2">
+                    <p className="font-semibold text-tekst text-[13px] leading-snug mb-0.5 line-clamp-2">
                       {product.name}
                     </p>
-                    <p className="text-[11px] text-[#666] mb-2.5">
+                    <p className="text-[11px] text-szary mb-2.5">
                       {formattedDate}
                     </p>
                     <div className="flex items-center justify-between gap-1">
@@ -398,28 +404,28 @@ export default function HomePage() {
                       <button
                         onClick={() => handleDelete(product)}
                         disabled={deleting === product.id}
-                        className="p-1 text-[#555] hover:text-red-400 active:text-red-400 disabled:opacity-30 flex-shrink-0"
+                        className="p-1 text-szary hover:text-po active:text-po disabled:opacity-30 flex-shrink-0"
                         aria-label="Usuń"
                       >
                         <TrashIcon />
                       </button>
                     </div>
-                    <div className="mt-2.5 flex items-center justify-between gap-1 rounded-full bg-[#252628] px-1.5 py-1">
+                    <div className="mt-2.5 flex items-center justify-between gap-1 rounded-full bg-jasny px-1.5 py-1">
                       <button
                         onClick={() => handleDecrement(product)}
                         disabled={deleting === product.id}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-lg font-semibold text-white hover:bg-[#333] active:bg-[#333] disabled:opacity-30"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-lg font-semibold text-ciemny hover:bg-ramka active:bg-ramka disabled:opacity-30"
                         aria-label="Odejmij sztukę"
                       >
                         −
                       </button>
-                      <span className="text-sm font-semibold text-white tabular-nums">
+                      <span className="text-sm font-semibold text-ciemny tabular-nums">
                         {product.quantity} szt.
                       </span>
                       <button
                         onClick={() => handleIncrement(product)}
                         disabled={deleting === product.id}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-lg font-semibold text-green-400 hover:bg-[#333] active:bg-[#333] disabled:opacity-30"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-lg font-semibold text-ciemny hover:bg-ramka active:bg-ramka disabled:opacity-30"
                         aria-label="Dodaj sztukę"
                       >
                         +
@@ -436,14 +442,14 @@ export default function HomePage() {
 
       {/* FAB */}
       <motion.div
-        className="fixed bottom-8 right-6 md:hidden"
+        className="fixed bottom-[calc(2rem+env(safe-area-inset-bottom))] right-5 md:hidden"
         initial={{ scale: 0, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: "spring", stiffness: 260, damping: 20, delay: 0.4 }}
       >
       <Link
         href="/add"
-        className="w-14 h-14 bg-green-500 rounded-full flex items-center justify-center shadow-lg active:scale-95 transition-transform"
+        className="w-[60px] h-[60px] bg-fab rounded-[20px] flex items-center justify-center shadow-[0_10px_24px_rgba(95,75,110,0.45)] active:scale-95 transition-transform"
         aria-label="Dodaj produkt"
       >
         <svg
@@ -464,7 +470,7 @@ export default function HomePage() {
       {/* Image modal */}
       {imageModal && (
         <div
-          className="fixed inset-0 bg-black/85 flex items-center justify-center z-50 p-6"
+          className="fixed inset-0 bg-[rgba(30,20,40,0.75)] flex items-center justify-center z-50 p-6"
           onClick={() => setImageModal(null)}
         >
           <Image

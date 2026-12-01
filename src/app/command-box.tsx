@@ -142,12 +142,12 @@ export default function CommandBox({ onApplied }: { onApplied: () => void }) {
           aria-label="Polecenie dla Hermesa"
           enterKeyHint="send"
           disabled={thinking || applying}
-          className="w-full h-12 rounded-full bg-[#1C1D1F] border border-[#2A2A2D] pl-5 pr-12 text-sm text-white placeholder:text-[#555] focus:outline-none focus:border-[#444] disabled:opacity-60"
+          className="w-full h-12 rounded-full bg-karta border-[1.5px] border-ramka pl-5 pr-12 text-sm text-tekst placeholder:text-szary focus:outline-none focus:border-fiolet disabled:opacity-60 shadow-karta"
         />
         <button
           type="submit"
           disabled={!text.trim() || thinking || applying}
-          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-green-500 text-white flex items-center justify-center disabled:bg-[#2A2A2D] disabled:text-[#555] active:scale-95 transition-transform"
+          className="absolute right-1.5 top-1/2 -translate-y-1/2 w-9 h-9 rounded-full bg-fiolet text-white flex items-center justify-center disabled:bg-jasny disabled:text-szary active:scale-95 transition-transform"
           aria-label="Wyślij do Hermesa"
         >
           {thinking ? (
@@ -159,21 +159,21 @@ export default function CommandBox({ onApplied }: { onApplied: () => void }) {
       </form>
 
       {thinking && (
-        <p className="text-xs text-[#666] mt-2 ml-5">Hermes myśli…</p>
+        <p className="text-xs text-szary mt-2 ml-5">Hermes myśli…</p>
       )}
-      {error && <p className="text-sm text-red-400 mt-2 ml-5">{error}</p>}
+      {error && <p className="text-sm text-po mt-2 ml-5">{error}</p>}
 
       <AnimatePresence>
         {proposal && (
           <motion.div
-            className="mt-3 rounded-2xl bg-[#1C1D1F] border border-[#2A2A2D] p-4"
+            className="mt-3 rounded-[20px] bg-karta p-4 shadow-karta"
             initial={{ opacity: 0, y: -6 }}
             animate={{ opacity: 1, y: 0 }}
             exit={{ opacity: 0, y: -6, transition: { duration: 0.15 } }}
             transition={{ duration: 0.2 }}
           >
             {proposal.reply && (
-              <p className="text-sm text-gray-200 leading-snug">{proposal.reply}</p>
+              <p className="text-sm text-tekst leading-snug">{proposal.reply}</p>
             )}
 
             {proposal.changes.length > 0 && (
@@ -182,28 +182,28 @@ export default function CommandBox({ onApplied }: { onApplied: () => void }) {
                   <li key={i} className="flex items-start gap-2.5 text-sm">
                     {c.type === "delete" && (
                       <>
-                        <span className="text-red-400 w-4 text-center">−</span>
-                        <span className="text-white">
+                        <span className="text-po font-bold w-4 text-center">−</span>
+                        <span className="text-tekst">
                           Usuń <b className="font-semibold">{c.before.name}</b>
-                          <span className="text-[#666]"> ({c.before.quantity} szt.)</span>
+                          <span className="text-szary"> ({c.before.quantity} szt.)</span>
                         </span>
                       </>
                     )}
                     {c.type === "update" && (
                       <>
-                        <span className="text-amber-400 w-4 text-center">✎</span>
-                        <span className="text-white">
+                        <span className="text-konczy w-4 text-center">✎</span>
+                        <span className="text-tekst">
                           <b className="font-semibold">{c.before.name}</b>
-                          <span className="text-[#888]">: {describeUpdate(c)}</span>
+                          <span className="text-szary">: {describeUpdate(c)}</span>
                         </span>
                       </>
                     )}
                     {c.type === "add" && (
                       <>
-                        <span className="text-green-400 w-4 text-center">+</span>
-                        <span className="text-white">
+                        <span className="text-swieze font-bold w-4 text-center">+</span>
+                        <span className="text-tekst">
                           Dodaj <b className="font-semibold">{c.after.name}</b>
-                          <span className="text-[#888]">
+                          <span className="text-szary">
                             , {formatDate(c.after.expiration_date)}, {c.after.quantity} szt.
                           </span>
                         </span>
@@ -220,14 +220,14 @@ export default function CommandBox({ onApplied }: { onApplied: () => void }) {
                   <button
                     onClick={apply}
                     disabled={applying}
-                    className="flex-1 h-10 rounded-full bg-green-500 text-white text-sm font-semibold disabled:opacity-50 active:scale-[0.98] transition-transform"
+                    className="flex-1 h-10 rounded-full bg-fiolet text-white text-sm font-semibold disabled:opacity-50 active:scale-[0.98] transition-transform"
                   >
                     {applying ? "Zapisywanie…" : "Zastosuj"}
                   </button>
                   <button
                     onClick={dismiss}
                     disabled={applying}
-                    className="h-10 px-5 rounded-full bg-[#252628] text-[#aaa] text-sm font-semibold disabled:opacity-50"
+                    className="h-10 px-5 rounded-full bg-jasny text-ciemny text-sm font-semibold disabled:opacity-50"
                   >
                     Anuluj
                   </button>
@@ -235,7 +235,7 @@ export default function CommandBox({ onApplied }: { onApplied: () => void }) {
               ) : (
                 <button
                   onClick={dismiss}
-                  className="h-10 px-5 rounded-full bg-[#252628] text-[#aaa] text-sm font-semibold"
+                  className="h-10 px-5 rounded-full bg-jasny text-ciemny text-sm font-semibold"
                 >
                   OK
                 </button>
