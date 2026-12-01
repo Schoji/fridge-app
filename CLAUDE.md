@@ -82,8 +82,10 @@ HERMES_V1_URL=               # optional, default http://192.168.122.10:8642 (her
 
 Jenkins job `fridge-app` on construct polls GitHub every minute; a push to `main` builds the
 image and replaces the container (`Jenkinsfile`). The container publishes `127.0.0.1:3000`
-only and bind-mounts `/home/schoji/docker/fridge-companion/data` → `/data`. HTTPS inside the
-tailnet comes from `tailscale serve` on construct: `https://construct.tail3c95fb.ts.net`.
+and `172.17.0.1:3000` (docker0 gateway; not the LAN) and bind-mounts
+`/home/schoji/docker/fridge-companion/data` → `/data`. HTTPS inside the tailnet comes from a
+separate Tailscale node `lodowka` (container `ts-lodowka`, `~/docker/fridge-companion/compose.yml`
+on construct) that proxies `https://lodowka.tail3c95fb.ts.net` → `http://172.17.0.1:3000`.
 
 ## Hermes integration (`/api/fridge-status`)
 
@@ -101,7 +103,7 @@ Response shape: `{ generated_at, summary{total,expired,expiring_soon,fresh,withi
 `message` is a ready-to-send Polish summary listing every product, which Hermes can forward verbatim.
 
 ```bash
-curl -H "Authorization: Bearer $HERMES_API_TOKEN" https://construct.tail3c95fb.ts.net/api/fridge-status
+curl -H "Authorization: Bearer $HERMES_API_TOKEN" https://lodowka.tail3c95fb.ts.net/api/fridge-status
 ```
 
 ## Photo recognition (`/api/recognize`)

@@ -10,9 +10,12 @@ pipeline {
   environment {
     IMAGE_NAME = 'fridge-companion'
     CONTAINER_NAME = 'fridge-companion'
-    // Published on the host's loopback only; `tailscale serve` on construct
-    // gives it HTTPS at https://construct.tail3c95fb.ts.net (tailnet only).
+    // Published on the host's loopback and on the docker0 gateway only — never
+    // on the LAN. The `lodowka` Tailscale container on construct proxies
+    // https://lodowka.tail3c95fb.ts.net to 172.17.0.1:3000; Prometheus'
+    // blackbox probe uses the same address.
     HOST_PORT = '127.0.0.1:3000'
+    BRIDGE_PORT = '172.17.0.1:3000'
     // SQLite database + product photos (host path, bind-mounted to /data).
     DATA_DIR = '/home/schoji/docker/fridge-companion/data'
   }
@@ -73,6 +76,7 @@ pipeline {
               --name "$CONTAINER_NAME" \
               --restart unless-stopped \
               -p "$HOST_PORT":3000 \
+              -p "$BRIDGE_PORT":3000 \
               -v "$DATA_DIR":/data \
               -e HERMES_API_TOKEN \
               -e HERMES_V1_KEY \
