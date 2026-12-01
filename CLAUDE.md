@@ -39,7 +39,7 @@ Auth is email/password via Supabase Auth. All pages are `'use client'` and publi
 | Route | File | Purpose |
 |---|---|---|
 | `/` | `src/app/page.tsx` | Product list, sorted by `expiration_date ASC` |
-| `/add` | `src/app/add/page.tsx` | Add product form with optional image upload |
+| `/add` | `src/app/add/page.tsx` | Add product form; the photo (first field) is read by Hermes to prefill name, date and quantity |
 | `/login` | `src/app/login/page.tsx` | Shared-account sign-in |
 
 ### Image uploads
@@ -77,6 +77,8 @@ NEXT_PUBLIC_SUPABASE_URL=
 NEXT_PUBLIC_SUPABASE_ANON_KEY=
 SUPABASE_SERVICE_ROLE_KEY=   # server-only, for /api/fridge-status
 HERMES_API_TOKEN=            # bearer token Hermes must send
+HERMES_V1_KEY=               # server-only, key for Hermes' /v1 API (photo recognition)
+HERMES_V1_URL=               # optional, default http://192.168.122.10:8642 (hermes VM, reachable from the container on construct)
 ```
 
 ## Hermes integration (`/api/fridge-status`)
@@ -101,3 +103,20 @@ Response shape: `{ generated_at, summary{total,expired,expiring_soon,fresh,withi
 ```bash
 curl -H "Authorization: Bearer $HERMES_API_TOKEN" https://<host>/api/fridge-status
 ```
+
+## Photo recognition (`/api/recognize`)
+
+The reverse direction: the app asks Hermes. Picking a photo on `/add` compresses it
+and `POST`s it (multipart, field `image`) to `src/app/api/recognize/route.ts`, which
+forwards it as an `image_url` data URL to Hermes' OpenAI-compatible
+`POST $HERMES_V1_URL/v1/chat/completions` (`model: "hermes-agent"`). Hermes runs on
+Piotr's subscription, so there is no paid model API key in this app.
+
+- Auth: the route checks the Supabase session itself (`/api` is outside the proxy matcher).
+- The system prompt asks for one JSON object `{name, expiration_date, date_estimated, quantity}`;
+  when no date is visible Hermes estimates a typical shelf life and sets `date_estimated: true`.
+  The route validates the JSON (real calendar date, quantity 1–99) before returning it.
+- Every `/v1` call creates a Hermes session; the route deletes it afterwards
+  (`DELETE /api/sessions/{X-Hermes-Session-Id}`) so photos don't clutter Hermes' history.
+- Typical latency ~5–6 s. The form only overwrites fields the user hasn't typed into,
+  and ignores answers for a photo that has since been replaced or removed.

@@ -80,6 +80,9 @@ pipeline {
         withCredentials([
           string(credentialsId: 'hermes-api-token', variable: 'HERMES_API_TOKEN'),
           string(credentialsId: 'supabase-service-role-key', variable: 'SUPABASE_SERVICE_ROLE_KEY'),
+          // Key for Hermes' /v1 API (API_SERVER_KEY in the hermes VM's ~/.hermes/.env),
+          // used by /api/recognize to read product photos.
+          string(credentialsId: 'hermes-v1-key', variable: 'HERMES_V1_KEY'),
         ]) {
           // Replace the running container with the freshly built image.
           sh '''
@@ -90,6 +93,7 @@ pipeline {
               -p "$HOST_PORT":3000 \
               -e HERMES_API_TOKEN \
               -e SUPABASE_SERVICE_ROLE_KEY \
+              -e HERMES_V1_KEY \
               "$IMAGE_NAME:latest"
           '''
         }

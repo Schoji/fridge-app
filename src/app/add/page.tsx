@@ -46,6 +46,15 @@ type ProductName = {
   name: string;
 };
 
+type Recognized = {
+  name: string | null;
+  expiration_date: string | null;
+  date_estimated: boolean;
+  quantity: number;
+};
+
+type RecognizeNote = { tone: "info" | "warn" | "error"; text: string };
+
 function normalizeProductName(value: string): string {
   return value.trim().replace(/\s+/g, " ");
 }
@@ -75,7 +84,18 @@ export default function AddPage() {
   const [compressing, setCompressing] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [recognizing, setRecognizing] = useState(false);
+  const [recognizeNote, setRecognizeNote] = useState<RecognizeNote | null>(
+    null
+  );
   const fileInputRef = useRef<HTMLInputElement>(null);
+  // Fields still holding a value Hermes filled in (or empty) may be
+  // overwritten by the next recognition; anything typed by hand is kept.
+  const nameIsAuto = useRef(true);
+  const dateIsAuto = useRef(true);
+  const quantityIsAuto = useRef(true);
+  // Ignore answers for a photo that was already replaced or removed.
+  const recognizeRequest = useRef(0);
   const router = useRouter();
 
   const suggestedProductNames = useMemo(() => {
@@ -139,14 +159,84 @@ export default function AddPage() {
       });
       setImageFile(compressed);
       setImagePreview(URL.createObjectURL(compressed));
+      setCompressing(false);
+      void recognize(compressed);
     } catch {
       setError("Nie udało się przetworzyć zdjęcia.");
-    } finally {
       setCompressing(false);
     }
   }
 
+  async function recognize(file: File) {
+    const requestId = ++recognizeRequest.current;
+    setRecognizing(true);
+    setRecognizeNote(null);
+
+    try {
+      const body = new FormData();
+      body.append("image", file, file.name || "photo.jpg");
+      const res = await fetch("/api/recognize", { method: "POST", body });
+      const data = await res.json().catch(() => null);
+      if (requestId !== recognizeRequest.current) return;
+
+      if (!res.ok || !data) {
+        setRecognizeNote({
+          tone: "error",
+          text: `${data?.error ?? "Nie udało się rozpoznać zdjęcia"} — wpisz dane ręcznie.`,
+        });
+        return;
+      }
+
+      const result = data as Recognized;
+      if (!result.name && !result.expiration_date) {
+        setRecognizeNote({
+          tone: "error",
+          text: "Hermes nie rozpoznał produktu — wpisz dane ręcznie.",
+        });
+        return;
+      }
+
+      if (result.name && nameIsAuto.current) {
+        setName(result.name);
+        nameIsAuto.current = true;
+      }
+      if (result.expiration_date && dateIsAuto.current) {
+        setExpirationDate(result.expiration_date);
+        dateIsAuto.current = true;
+      }
+      if (quantityIsAuto.current) setQuantity(result.quantity || 1);
+
+      if (!result.expiration_date) {
+        setRecognizeNote({
+          tone: "warn",
+          text: "Nie znalazłem daty ważności — uzupełnij ją.",
+        });
+      } else if (result.date_estimated) {
+        setRecognizeNote({
+          tone: "warn",
+          text: "Daty nie widać na zdjęciu — wpisałem typowy termin, sprawdź.",
+        });
+      } else {
+        setRecognizeNote({
+          tone: "info",
+          text: "Odczytane z etykiety — sprawdź i dodaj.",
+        });
+      }
+    } catch {
+      if (requestId !== recognizeRequest.current) return;
+      setRecognizeNote({
+        tone: "error",
+        text: "Hermes jest niedostępny — wpisz dane ręcznie.",
+      });
+    } finally {
+      if (requestId === recognizeRequest.current) setRecognizing(false);
+    }
+  }
+
   function clearImage() {
+    recognizeRequest.current++;
+    setRecognizing(false);
+    setRecognizeNote(null);
     setImageFile(null);
     if (imagePreview) URL.revokeObjectURL(imagePreview);
     setImagePreview(null);
@@ -234,80 +324,13 @@ export default function AddPage() {
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.1, ease: "easeOut" }}
         >
-          {/* Name */}
-          <div>
-            <label className="block text-sm font-medium text-[#666] mb-1.5">
-              Nazwa
-            </label>
-            <input
-              type="text"
-              placeholder="np. mleko"
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              list="product-name-suggestions"
-              autoComplete="off"
-              required
-              className="w-full px-4 py-3.5 rounded-2xl border border-[#2A2A2D] bg-[#1C1D1F] text-white text-base placeholder:text-[#555] focus:outline-none focus:border-[#444]"
-            />
-            <datalist id="product-name-suggestions">
-              {suggestedProductNames.map((productName) => (
-                <option key={productName} value={productName} />
-              ))}
-            </datalist>
-          </div>
-
-          {/* Expiration date */}
-          <div>
-            <label className="block text-sm font-medium text-[#666] mb-1.5">
-              Data ważności
-            </label>
-            <input
-              type="date"
-              value={expirationDate}
-              onChange={(e) => setExpirationDate(e.target.value)}
-              required
-              style={{ colorScheme: "dark" }}
-              className="w-full px-4 py-3.5 rounded-2xl border border-[#2A2A2D] bg-[#1C1D1F] text-white text-base focus:outline-none focus:border-[#444]"
-            />
-          </div>
-
-          {/* Quantity */}
-          <div>
-            <label className="block text-sm font-medium text-[#666] mb-1.5">
-              Ilość sztuk
-            </label>
-            <div className="flex items-center gap-4">
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => Math.max(1, q - 1))}
-                disabled={quantity <= 1}
-                className="w-12 h-12 rounded-2xl border border-[#2A2A2D] bg-[#1C1D1F] text-white text-2xl font-semibold flex items-center justify-center active:bg-[#252628] disabled:opacity-30 disabled:active:bg-[#1C1D1F]"
-                aria-label="Zmniejsz ilość"
-              >
-                −
-              </button>
-              <span
-                className="min-w-[2.5rem] text-center text-2xl font-bold text-white tabular-nums"
-                aria-live="polite"
-              >
-                {quantity}
-              </span>
-              <button
-                type="button"
-                onClick={() => setQuantity((q) => q + 1)}
-                className="w-12 h-12 rounded-2xl border border-[#2A2A2D] bg-[#1C1D1F] text-white text-2xl font-semibold flex items-center justify-center active:bg-[#252628]"
-                aria-label="Zwiększ ilość"
-              >
-                +
-              </button>
-            </div>
-          </div>
-
           {/* Photo */}
           <div>
             <label className="block text-sm font-medium text-[#666] mb-1.5">
               Zdjęcie{" "}
-              <span className="text-[#444] font-normal">(opcjonalnie)</span>
+              <span className="text-[#444] font-normal">
+                (Hermes odczyta nazwę i datę)
+              </span>
             </label>
 
             {imagePreview ? (
@@ -319,6 +342,12 @@ export default function AddPage() {
                   height={240}
                   className="w-full h-52 object-cover"
                 />
+                {recognizing && (
+                  <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center gap-3 text-white">
+                    <span className="w-7 h-7 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                    <span className="text-sm">Hermes czyta etykietę…</span>
+                  </div>
+                )}
                 <button
                   type="button"
                   onClick={clearImage}
@@ -362,13 +391,108 @@ export default function AddPage() {
               onChange={handleImageChange}
               className="hidden"
             />
+
+            {recognizeNote && (
+              <p
+                className={`text-sm mt-2 ${
+                  recognizeNote.tone === "error"
+                    ? "text-red-400"
+                    : recognizeNote.tone === "warn"
+                      ? "text-orange-400"
+                      : "text-[#888]"
+                }`}
+              >
+                {recognizeNote.text}
+              </p>
+            )}
+          </div>
+
+          {/* Name */}
+          <div>
+            <label className="block text-sm font-medium text-[#666] mb-1.5">
+              Nazwa
+            </label>
+            <input
+              type="text"
+              placeholder="np. mleko"
+              value={name}
+              onChange={(e) => {
+                nameIsAuto.current = e.target.value.trim() === "";
+                setName(e.target.value);
+              }}
+              list="product-name-suggestions"
+              autoComplete="off"
+              required
+              className="w-full px-4 py-3.5 rounded-2xl border border-[#2A2A2D] bg-[#1C1D1F] text-white text-base placeholder:text-[#555] focus:outline-none focus:border-[#444]"
+            />
+            <datalist id="product-name-suggestions">
+              {suggestedProductNames.map((productName) => (
+                <option key={productName} value={productName} />
+              ))}
+            </datalist>
+          </div>
+
+          {/* Expiration date */}
+          <div>
+            <label className="block text-sm font-medium text-[#666] mb-1.5">
+              Data ważności
+            </label>
+            <input
+              type="date"
+              value={expirationDate}
+              onChange={(e) => {
+                dateIsAuto.current = e.target.value === "";
+                setExpirationDate(e.target.value);
+              }}
+              required
+              style={{ colorScheme: "dark" }}
+              className="w-full px-4 py-3.5 rounded-2xl border border-[#2A2A2D] bg-[#1C1D1F] text-white text-base focus:outline-none focus:border-[#444]"
+            />
+          </div>
+
+          {/* Quantity */}
+          <div>
+            <label className="block text-sm font-medium text-[#666] mb-1.5">
+              Ilość sztuk
+            </label>
+            <div className="flex items-center gap-4">
+              <button
+                type="button"
+                onClick={() => {
+                  quantityIsAuto.current = false;
+                  setQuantity((q) => Math.max(1, q - 1));
+                }}
+                disabled={quantity <= 1}
+                className="w-12 h-12 rounded-2xl border border-[#2A2A2D] bg-[#1C1D1F] text-white text-2xl font-semibold flex items-center justify-center active:bg-[#252628] disabled:opacity-30 disabled:active:bg-[#1C1D1F]"
+                aria-label="Zmniejsz ilość"
+              >
+                −
+              </button>
+              <span
+                className="min-w-[2.5rem] text-center text-2xl font-bold text-white tabular-nums"
+                aria-live="polite"
+              >
+                {quantity}
+              </span>
+              <button
+                type="button"
+                onClick={() => {
+                  quantityIsAuto.current = false;
+                  setQuantity((q) => q + 1);
+                }}
+                className="w-12 h-12 rounded-2xl border border-[#2A2A2D] bg-[#1C1D1F] text-white text-2xl font-semibold flex items-center justify-center active:bg-[#252628]"
+                aria-label="Zwiększ ilość"
+              >
+                +
+              </button>
+            </div>
           </div>
 
           {error && <p className="text-red-400 text-sm">{error}</p>}
 
           <button
             type="submit"
-            disabled={loading || compressing}
+            disabled={loading || compressing || recognizing}
             className="w-full py-3.5 rounded-2xl bg-green-500 text-white font-semibold text-base disabled:opacity-50 mt-1 active:scale-[0.98] transition-transform"
           >
             {loading ? "Zapisywanie..." : "Dodaj produkt"}
