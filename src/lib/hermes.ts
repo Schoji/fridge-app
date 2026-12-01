@@ -10,6 +10,14 @@ const HERMES_URL = (
 ).replace(/\/+$/, "");
 const TIMEOUT_MS = 90_000;
 
+// Which model Hermes runs these calls on. Without an explicit model Hermes uses
+// its own default (Opus), which is overkill for reading a label or editing a
+// list, so the app asks for Sonnet through the Claude-subscription plugin.
+// HERMES_MODEL="" falls back to Hermes' default model.
+const MODEL = process.env.HERMES_MODEL ?? "claude-sonnet-5-5";
+const PROVIDER =
+  process.env.HERMES_PROVIDER ?? "claude-subscription-directsdk-experimental";
+
 export class HermesError extends Error {
   constructor(
     message: string, // Polish, shown to the user
@@ -54,7 +62,8 @@ export async function askHermes(
           "Content-Type": "application/json",
         },
         body: JSON.stringify({
-          model: "hermes-agent",
+          model: MODEL || "hermes-agent",
+          ...(MODEL && PROVIDER ? { provider: PROVIDER } : {}),
           messages: [
             { role: "system", content: system },
             { role: "user", content: user },

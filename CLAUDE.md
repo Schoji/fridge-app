@@ -77,6 +77,8 @@ DATA_DIR=                    # optional, default ./data
 HERMES_API_TOKEN=            # bearer token Hermes must send to /api/fridge-status
 HERMES_V1_KEY=               # key for Hermes' /v1 API (photo recognition)
 HERMES_V1_URL=               # optional, default http://192.168.122.10:8642 (hermes VM, reachable from the container on construct)
+HERMES_MODEL=                # optional, default claude-sonnet-5-5; "" = Hermes' own default model
+HERMES_PROVIDER=             # optional, default claude-subscription-directsdk-experimental
 ```
 
 ### Deployment
@@ -112,8 +114,12 @@ curl -H "Authorization: Bearer $HERMES_API_TOKEN" https://lodowka.tail3c95fb.ts.
 The reverse direction: the app asks Hermes. Picking a photo on `/add` compresses it
 and `POST`s it (multipart, field `image`) to `src/app/api/recognize/route.ts`, which
 forwards it as an `image_url` data URL to Hermes' OpenAI-compatible
-`POST $HERMES_V1_URL/v1/chat/completions` (`model: "hermes-agent"`). Hermes runs on
-Piotr's subscription, so there is no paid model API key in this app.
+`POST $HERMES_V1_URL/v1/chat/completions`. Hermes runs on Piotr's subscription, so
+there is no paid model API key in this app. `src/lib/hermes.ts` sends
+`model: "claude-sonnet-5-5"` + `provider: "claude-subscription-directsdk-experimental"`
+(Hermes honours per-request model/provider), so these calls don't burn Hermes' default
+Opus; Hermes' `fallback_providers` still apply if Sonnet fails. Check what actually ran in
+`~/.hermes/logs/agent.log` on the hermes VM (`platform=api_server ... model=...`).
 
 - The system prompt asks for one JSON object `{name, expiration_date, date_estimated, quantity}`;
   when no date is visible Hermes estimates a typical shelf life and sets `date_estimated: true`.
