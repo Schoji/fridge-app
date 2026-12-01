@@ -132,7 +132,7 @@ export default function CommandBox({ onApplied }: { onApplied: () => void }) {
   }
 
   return (
-    <div className="mb-5">
+    <div>
       <form onSubmit={send} className="relative">
         <input
           type="text"

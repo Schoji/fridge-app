@@ -239,10 +239,10 @@ export default function HomePage() {
 
   return (
     <div>
-      <div className="max-w-md mx-auto px-4 pt-14 pb-32">
+      <div className="max-w-md sm:max-w-2xl lg:max-w-5xl xl:max-w-6xl mx-auto px-4 sm:px-6 lg:px-8 pt-14 lg:pt-12 pb-32 md:pb-16">
         {/* Header */}
         <motion.div
-          className="flex items-start justify-between mb-6"
+          className="flex items-end justify-between gap-4 mb-6"
           initial={{ opacity: 0, y: -8 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: "easeOut" }}
@@ -253,10 +253,17 @@ export default function HomePage() {
               Lodówka
             </h1>
           </div>
+          <Link
+            href="/add"
+            className="hidden md:inline-flex items-center gap-2 h-11 px-5 rounded-full bg-green-500 text-white text-sm font-semibold hover:bg-green-400 active:scale-95 transition"
+          >
+            <span className="text-lg leading-none">+</span>
+            Dodaj produkt
+          </Link>
         </motion.div>
 
         {/* Stats */}
-        <div className="grid grid-cols-3 gap-3 mb-5">
+        <div className="grid grid-cols-3 gap-3 lg:gap-4 mb-5">
           {[
             { bg: "bg-[#252628]", value: stats.total, label: "Produkty", valueClass: "text-white", labelClass: "text-[#666]" },
             { bg: "bg-[#2D2600]", value: stats.expiring, label: "Wygasające", valueClass: "text-amber-400", labelClass: "text-amber-600" },
@@ -264,7 +271,7 @@ export default function HomePage() {
           ].map((stat, i) => (
             <motion.div
               key={stat.label}
-              className={`${stat.bg} rounded-2xl p-4`}
+              className={`${stat.bg} rounded-2xl p-4 lg:p-5`}
               initial={{ opacity: 0, y: 14 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ duration: 0.35, delay: 0.08 + i * 0.07, ease: "easeOut" }}
@@ -275,9 +282,10 @@ export default function HomePage() {
           ))}
         </div>
 
-        {/* Search */}
+        {/* Search + Hermes command: stacked on phones, side by side on wide screens */}
+        <div className="grid gap-5 lg:grid-cols-2 lg:gap-4 items-start mb-5">
         <motion.div
-          className="relative mb-5"
+          className="relative"
           initial={{ opacity: 0 }}
           animate={{ opacity: 1 }}
           transition={{ duration: 0.3, delay: 0.28 }}
@@ -313,6 +321,7 @@ export default function HomePage() {
         >
           <CommandBox onApplied={() => void loadProducts()} />
         </motion.div>
+        </div>
 
         {/* Section label */}
         {products.length > 0 && (
@@ -336,7 +345,7 @@ export default function HomePage() {
             Nie znaleziono produktów.
           </p>
         ) : (
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-2 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5 gap-3 lg:gap-4">
             <AnimatePresence>
             {visibleProducts.map((product, index) => {
               const days = daysUntilExpiry(product.expiration_date);
@@ -360,14 +369,14 @@ export default function HomePage() {
                   {product.image_url ? (
                     <button
                       onClick={() => setImageModal(product.image_url!)}
-                      className="block w-full"
+                      className="block w-full cursor-zoom-in"
                       aria-label="Zobacz zdjęcie"
                     >
                       <Image
                         src={product.image_url}
                         alt={product.name}
-                        width={200}
-                        height={200}
+                        width={400}
+                        height={400}
                         className="w-full aspect-square object-cover"
                       />
                     </button>
@@ -389,7 +398,7 @@ export default function HomePage() {
                       <button
                         onClick={() => handleDelete(product)}
                         disabled={deleting === product.id}
-                        className="p-1 text-[#555] active:text-red-400 disabled:opacity-30 flex-shrink-0"
+                        className="p-1 text-[#555] hover:text-red-400 active:text-red-400 disabled:opacity-30 flex-shrink-0"
                         aria-label="Usuń"
                       >
                         <TrashIcon />
@@ -399,7 +408,7 @@ export default function HomePage() {
                       <button
                         onClick={() => handleDecrement(product)}
                         disabled={deleting === product.id}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-lg font-semibold text-white active:bg-[#333] disabled:opacity-30"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-lg font-semibold text-white hover:bg-[#333] active:bg-[#333] disabled:opacity-30"
                         aria-label="Odejmij sztukę"
                       >
                         −
@@ -410,7 +419,7 @@ export default function HomePage() {
                       <button
                         onClick={() => handleIncrement(product)}
                         disabled={deleting === product.id}
-                        className="w-8 h-8 rounded-full flex items-center justify-center text-lg font-semibold text-green-400 active:bg-[#333] disabled:opacity-30"
+                        className="w-8 h-8 rounded-full flex items-center justify-center text-lg font-semibold text-green-400 hover:bg-[#333] active:bg-[#333] disabled:opacity-30"
                         aria-label="Dodaj sztukę"
                       >
                         +
@@ -427,7 +436,7 @@ export default function HomePage() {
 
       {/* FAB */}
       <motion.div
-        className="fixed bottom-8 right-6"
+        className="fixed bottom-8 right-6 md:hidden"
         initial={{ scale: 0, opacity: 0 }}
         animate={{ scale: 1, opacity: 1 }}
         transition={{ type: "spring", stiffness: 260, damping: 20, delay: 0.4 }}

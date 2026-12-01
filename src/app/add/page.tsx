@@ -255,7 +255,7 @@ export default function AddPage() {
 
   return (
     <div>
-      <div className="max-w-md mx-auto px-5 pt-14 pb-10">
+      <div className="max-w-md md:max-w-3xl mx-auto px-5 md:px-8 pt-14 md:pt-12 pb-10">
         {/* Header */}
         <motion.div
           className="flex items-center gap-3 mb-8"
@@ -265,7 +265,7 @@ export default function AddPage() {
         >
           <button
             onClick={() => router.back()}
-            className="text-[#666] active:text-gray-300 -ml-1 p-1"
+            className="text-[#666] hover:text-gray-300 active:text-gray-300 -ml-1 p-1"
             aria-label="Wróć"
           >
             <BackIcon />
@@ -277,7 +277,7 @@ export default function AddPage() {
 
         <motion.form
           onSubmit={handleSubmit}
-          className="flex flex-col gap-5"
+          className="flex flex-col gap-5 md:grid md:grid-cols-2 md:gap-8 md:items-start"
           initial={{ opacity: 0, y: 16 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, delay: 0.1, ease: "easeOut" }}
@@ -298,7 +298,7 @@ export default function AddPage() {
                   alt="Podgląd zdjęcia"
                   width={400}
                   height={240}
-                  className="w-full h-52 object-cover"
+                  className="w-full h-52 md:h-auto md:aspect-square object-cover"
                 />
                 {recognizing && (
                   <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center gap-3 text-white">
@@ -331,7 +331,7 @@ export default function AddPage() {
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
                 disabled={compressing}
-                className="w-full h-36 rounded-2xl border-2 border-dashed border-[#333] bg-[#1C1D1F] flex flex-col items-center justify-center gap-2 text-[#555] active:border-[#555] disabled:opacity-50"
+                className="w-full h-36 md:h-auto md:aspect-square rounded-2xl border-2 border-dashed border-[#333] bg-[#1C1D1F] flex flex-col items-center justify-center gap-2 text-[#555] hover:border-[#555] active:border-[#555] disabled:opacity-50"
               >
                 <CameraIcon />
                 <span className="text-sm">
@@ -365,6 +365,8 @@ export default function AddPage() {
             )}
           </div>
 
+          {/* Fields: below the photo on phones, next to it on wide screens */}
+          <div className="flex flex-col gap-5">
           {/* Name */}
           <div>
             <label className="block text-sm font-medium text-[#666] mb-1.5">
@@ -455,6 +457,7 @@ export default function AddPage() {
           >
             {loading ? "Zapisywanie..." : "Dodaj produkt"}
           </button>
+          </div>
         </motion.form>
       </div>
     </div>
