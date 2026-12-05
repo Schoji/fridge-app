@@ -54,6 +54,12 @@ type Recognized = {
 
 type RecognizeNote = { tone: "info" | "warn" | "error"; text: string };
 
+type Photo = { file: File; url: string };
+
+// Several photos of the same product (front, the spot with the date, …) go
+// to Hermes together; the first one becomes the product's thumbnail.
+const MAX_PHOTOS = 3;
+
 function normalizeProductName(value: string): string {
   return value.trim().replace(/\s+/g, " ");
 }
@@ -77,8 +83,7 @@ export default function AddPage() {
   const [name, setName] = useState("");
   const [expirationDate, setExpirationDate] = useState("");
   const [quantity, setQuantity] = useState(1);
-  const [imageFile, setImageFile] = useState<File | null>(null);
-  const [imagePreview, setImagePreview] = useState<string | null>(null);
+  const [photos, setPhotos] = useState<Photo[]>([]);
   const [knownProductNames, setKnownProductNames] = useState<string[]>([]);
   const [compressing, setCompressing] = useState(false);
   const [loading, setLoading] = useState(false);
@@ -114,42 +119,70 @@ export default function AddPage() {
       .catch(() => {});
   }, []);
 
+  // Free the preview URLs when leaving the page.
+  const photosRef = useRef<Photo[]>([]);
+  photosRef.current = photos;
   useEffect(() => {
-    return () => {
-      if (imagePreview) URL.revokeObjectURL(imagePreview);
-    };
-  }, [imagePreview]);
+    return () => photosRef.current.forEach((p) => URL.revokeObjectURL(p.url));
+  }, []);
 
   async function handleImageChange(e: React.ChangeEvent<HTMLInputElement>) {
-    const file = e.target.files?.[0];
-    if (!file) return;
+    const picked = [...(e.target.files ?? [])];
+    e.target.value = ""; // allow picking the same file again later
+    if (!picked.length) return;
 
+    const room = MAX_PHOTOS - photos.length;
+    const files = picked.slice(0, room);
     setCompressing(true);
+    setError("");
     try {
-      if (imagePreview) URL.revokeObjectURL(imagePreview);
-      const compressed = await imageCompression(file, {
-        maxSizeMB: 0.5,
-        maxWidthOrHeight: 1200,
-        useWebWorker: true,
-      });
-      setImageFile(compressed);
-      setImagePreview(URL.createObjectURL(compressed));
+      const compressed = await Promise.all(
+        files.map((file) =>
+          imageCompression(file, {
+            maxSizeMB: 0.5,
+            maxWidthOrHeight: 1200,
+            useWebWorker: true,
+          })
+        )
+      );
+      const next = [
+        ...photos,
+        ...compressed.map((file) => ({ file, url: URL.createObjectURL(file) })),
+      ];
+      setPhotos(next);
       setCompressing(false);
-      void recognize(compressed);
+      if (picked.length > room) {
+        setError(`Maksymalnie ${MAX_PHOTOS} zdjęcia — wziąłem pierwsze.`);
+      }
+      void recognize(next.map((p) => p.file));
     } catch {
       setError("Nie udało się przetworzyć zdjęcia.");
       setCompressing(false);
     }
   }
 
-  async function recognize(file: File) {
+  function removePhoto(index: number) {
+    const removed = photos[index];
+    const next = photos.filter((_, i) => i !== index);
+    URL.revokeObjectURL(removed.url);
+    setPhotos(next);
+    if (next.length) {
+      void recognize(next.map((p) => p.file));
+    } else {
+      recognizeRequest.current++;
+      setRecognizing(false);
+      setRecognizeNote(null);
+    }
+  }
+
+  async function recognize(files: File[]) {
     const requestId = ++recognizeRequest.current;
     setRecognizing(true);
     setRecognizeNote(null);
 
     try {
       const body = new FormData();
-      body.append("image", file, file.name || "photo.jpg");
+      files.forEach((file, i) => body.append("image", file, file.name || `photo-${i + 1}.jpg`));
       const res = await fetch("/api/recognize", { method: "POST", body });
       const data = await res.json().catch(() => null);
       if (requestId !== recognizeRequest.current) return;
@@ -189,7 +222,10 @@ export default function AddPage() {
       } else if (result.date_estimated) {
         setRecognizeNote({
           tone: "warn",
-          text: "Daty nie widać na zdjęciu — wpisałem typowy termin, sprawdź.",
+          text:
+            files.length < MAX_PHOTOS
+              ? "Daty nie widać — wpisałem typowy termin. Możesz dorzucić zdjęcie daty."
+              : "Daty nie widać — wpisałem typowy termin, sprawdź.",
         });
       } else {
         setRecognizeNote({
@@ -208,16 +244,6 @@ export default function AddPage() {
     }
   }
 
-  function clearImage() {
-    recognizeRequest.current++;
-    setRecognizing(false);
-    setRecognizeNote(null);
-    setImageFile(null);
-    if (imagePreview) URL.revokeObjectURL(imagePreview);
-    setImagePreview(null);
-    if (fileInputRef.current) fileInputRef.current.value = "";
-  }
-
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setLoading(true);
@@ -234,7 +260,8 @@ export default function AddPage() {
     body.append("name", trimmedName);
     body.append("expiration_date", expirationDate);
     body.append("quantity", String(quantity));
-    if (imageFile) body.append("image", imageFile, imageFile.name || "photo.jpg");
+    const thumbnail = photos[0]?.file;
+    if (thumbnail) body.append("image", thumbnail, thumbnail.name || "photo.jpg");
 
     try {
       const res = await fetch("/api/products", { method: "POST", body });
@@ -285,48 +312,13 @@ export default function AddPage() {
           {/* Photo */}
           <div>
             <label className="block text-xs font-bold text-szary mb-1.5">
-              Zdjęcie{" "}
+              Zdjęcia{" "}
               <span className="text-szary/70 font-normal">
-                (Hermes odczyta nazwę i datę)
+                (do {MAX_PHOTOS}, np. przód i data — Hermes odczyta nazwę i datę)
               </span>
             </label>
 
-            {imagePreview ? (
-              <div className="relative rounded-2xl overflow-hidden">
-                <Image
-                  src={imagePreview}
-                  alt="Podgląd zdjęcia"
-                  width={400}
-                  height={240}
-                  className="w-full h-52 md:h-auto md:aspect-square object-cover"
-                />
-                {recognizing && (
-                  <div className="absolute inset-0 bg-black/55 flex flex-col items-center justify-center gap-3 text-white">
-                    <span className="w-7 h-7 rounded-full border-2 border-white/30 border-t-white animate-spin" />
-                    <span className="text-sm">Hermes czyta etykietę…</span>
-                  </div>
-                )}
-                <button
-                  type="button"
-                  onClick={clearImage}
-                  className="absolute top-3 right-3 w-8 h-8 bg-black/60 rounded-full flex items-center justify-center text-white active:bg-black/80"
-                  aria-label="Usuń zdjęcie"
-                >
-                  <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    className="w-4 h-4"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    strokeWidth={2}
-                    strokeLinecap="round"
-                    strokeLinejoin="round"
-                  >
-                    <path d="M18 6L6 18M6 6l12 12" />
-                  </svg>
-                </button>
-              </div>
-            ) : (
+            {photos.length === 0 ? (
               <button
                 type="button"
                 onClick={() => fileInputRef.current?.click()}
@@ -340,12 +332,75 @@ export default function AddPage() {
                     : "Zrób zdjęcie albo wybierz z galerii"}
                 </span>
               </button>
+            ) : (
+              <div className="relative">
+                <div className="grid grid-cols-3 gap-2">
+                  {photos.map((photo, i) => (
+                    <div
+                      key={photo.url}
+                      className="relative aspect-square rounded-2xl overflow-hidden bg-jasny"
+                    >
+                      <Image
+                        src={photo.url}
+                        alt={`Zdjęcie ${i + 1}`}
+                        width={240}
+                        height={240}
+                        className="w-full h-full object-cover"
+                      />
+                      {i === 0 && photos.length > 1 && (
+                        <span className="absolute left-1.5 bottom-1.5 px-2 py-0.5 rounded-full bg-black/55 text-white text-[10px] font-semibold">
+                          Miniatura
+                        </span>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => removePhoto(i)}
+                        className="absolute top-1.5 right-1.5 w-7 h-7 bg-black/60 rounded-full flex items-center justify-center text-white hover:bg-black/80 active:bg-black/80"
+                        aria-label={`Usuń zdjęcie ${i + 1}`}
+                      >
+                        <svg
+                          xmlns="http://www.w3.org/2000/svg"
+                          className="w-3.5 h-3.5"
+                          viewBox="0 0 24 24"
+                          fill="none"
+                          stroke="currentColor"
+                          strokeWidth={2.5}
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                        >
+                          <path d="M18 6L6 18M6 6l12 12" />
+                        </svg>
+                      </button>
+                    </div>
+                  ))}
+                  {photos.length < MAX_PHOTOS && (
+                    <button
+                      type="button"
+                      onClick={() => fileInputRef.current?.click()}
+                      disabled={compressing}
+                      className="aspect-square rounded-2xl border-[1.5px] border-dashed border-fiolet bg-jasny flex flex-col items-center justify-center gap-1 text-ciemny text-[11px] font-semibold hover:border-solid active:border-solid disabled:opacity-50"
+                    >
+                      <span className="text-2xl leading-none font-normal">+</span>
+                      {compressing ? "Przetwarzanie…" : "Dodaj zdjęcie"}
+                    </button>
+                  )}
+                </div>
+                {recognizing && (
+                  <div className="absolute inset-0 rounded-2xl bg-black/55 flex flex-col items-center justify-center gap-3 text-white">
+                    <span className="w-7 h-7 rounded-full border-2 border-white/30 border-t-white animate-spin" />
+                    <span className="text-sm">
+                      {photos.length > 1 ? "Hermes czyta zdjęcia…" : "Hermes czyta etykietę…"}
+                    </span>
+                  </div>
+                )}
+              </div>
             )}
 
             <input
               ref={fileInputRef}
               type="file"
               accept="image/*"
+              multiple
               onChange={handleImageChange}
               className="hidden"
             />

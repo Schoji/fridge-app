@@ -8,6 +8,9 @@ export const dynamic = "force-dynamic";
 export const runtime = "nodejs";
 
 const MAX_IMAGE_BYTES = 5_000_000;
+const MAX_IMAGES = 3;
+// Hermes rejects bodies over 10 MB and base64 adds a third.
+const MAX_TOTAL_BYTES = 7_000_000;
 
 type Recognized = {
   name: string | null;
@@ -31,6 +34,7 @@ Zasady:
   - Nie myl daty ważności z datą produkcji ani numerem partii (L…).
 - date_estimated: false, gdy datę odczytałeś z etykiety. Gdy daty nie widać albo jest nieczytelna — oszacuj typowy termin dla takiego produktu w lodówce, licząc od dzisiaj (np. świeże mięso 2 dni, wędlina plastry 5 dni, jogurt 14 dni, mleko UHT nieotwarte 3 miesiące) i ustaw true.
 - quantity: ile sztuk tego produktu widać na zdjęciu (domyślnie 1).
+- Możesz dostać kilka zdjęć TEGO SAMEGO produktu (np. przód z nazwą i spód/wieczko z datą) — połącz informacje ze wszystkich. quantity licz z jednego zdjęcia, nie sumuj zdjęć.
 - Na zdjęciu kilka różnych produktów → opisz ten, który jest największy / na pierwszym planie.`;
 }
 
@@ -73,31 +77,47 @@ function parseResult(text: string): Recognized | null {
 }
 
 export async function POST(request: NextRequest) {
-  let image: File | null = null;
+  // multipart: one or more `image` fields, all photos of the same product
+  let images: File[] = [];
   try {
     const form = await request.formData();
-    const value = form.get("image");
-    if (value instanceof File) image = value;
+    images = form.getAll("image").filter((v): v is File => v instanceof File);
   } catch {
     // fall through
   }
-  if (!image || !image.type.startsWith("image/")) {
+  if (!images.length || images.some((img) => !img.type.startsWith("image/"))) {
     return NextResponse.json({ error: "Brak zdjęcia" }, { status: 400 });
   }
-  if (image.size > MAX_IMAGE_BYTES) {
-    return NextResponse.json({ error: "Zdjęcie jest za duże" }, { status: 413 });
+  if (images.length > MAX_IMAGES) {
+    return NextResponse.json(
+      { error: `Maksymalnie ${MAX_IMAGES} zdjęcia` },
+      { status: 400 }
+    );
+  }
+  if (
+    images.some((img) => img.size > MAX_IMAGE_BYTES) ||
+    images.reduce((sum, img) => sum + img.size, 0) > MAX_TOTAL_BYTES
+  ) {
+    return NextResponse.json({ error: "Zdjęcia są za duże" }, { status: 413 });
   }
 
-  const b64 = Buffer.from(await image.arrayBuffer()).toString("base64");
-  const dataUrl = `data:${image.type};base64,${b64}`;
+  const imageParts = await Promise.all(
+    images.map(async (img) => ({
+      type: "image_url" as const,
+      image_url: {
+        url: `data:${img.type};base64,${Buffer.from(await img.arrayBuffer()).toString("base64")}`,
+      },
+    }))
+  );
+  const question =
+    images.length > 1
+      ? `Co to za produkt i jaka jest jego data ważności? (${images.length} zdjęcia tego samego produktu)`
+      : "Co to za produkt i jaka jest jego data ważności?";
 
   try {
     const content = await askHermes(
       systemPrompt(todayInWarsaw()),
-      [
-        { type: "text", text: "Co to za produkt i jaka jest jego data ważności?" },
-        { type: "image_url", image_url: { url: dataUrl } },
-      ],
+      [{ type: "text", text: question }, ...imageParts],
       "recognize"
     );
     const result = parseResult(content);

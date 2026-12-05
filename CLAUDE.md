@@ -121,6 +121,9 @@ there is no paid model API key in this app. `src/lib/hermes.ts` sends
 Opus; Hermes' `fallback_providers` still apply if Sonnet fails. Check what actually ran in
 `~/.hermes/logs/agent.log` on the hermes VM (`platform=api_server ... model=...`).
 
+- The form takes up to 3 photos of the same product (e.g. front + the spot with the date);
+  all go to Hermes in one message (`image` field repeated) and it merges them. Only the
+  first photo is stored as the thumbnail. Every add/remove re-runs recognition.
 - The system prompt asks for one JSON object `{name, expiration_date, date_estimated, quantity}`;
   when no date is visible Hermes estimates a typical shelf life and sets `date_estimated: true`.
   The route validates the JSON (real calendar date, quantity 1–99) before returning it.
