@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { isValidDate, listProducts, normalizeName, type ProductRow } from "@/lib/db";
+import { isValidDate, listReadyProducts, normalizeName, type ProductRow } from "@/lib/db";
 import { HermesError, askHermes, extractJson, todayInWarsaw } from "@/lib/hermes";
 
 // Free-text command box on the main page ("zjadłem 2 skyry", "wywal
@@ -123,7 +123,7 @@ export async function POST(request: NextRequest) {
     return NextResponse.json({ error: "Za długie polecenie." }, { status: 400 });
   }
 
-  const rows = listProducts();
+  const rows = listReadyProducts(); // products still being read have no name yet
   try {
     const content = await askHermes(
       systemPrompt(todayInWarsaw(), rows),

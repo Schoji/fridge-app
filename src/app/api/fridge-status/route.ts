@@ -1,5 +1,5 @@
 import { NextResponse, type NextRequest } from "next/server";
-import { listProducts } from "@/lib/db";
+import { listReadyProducts } from "@/lib/db";
 
 // Never prerender — always read live data at request time.
 export const dynamic = "force-dynamic";
@@ -129,7 +129,7 @@ export async function GET(request: NextRequest) {
   const soonDays = Number.isFinite(within) && within >= 0 ? within : DEFAULT_SOON_DAYS;
 
   const todayUTC = todayInWarsawUTC();
-  const rows: ProductRow[] = listProducts();
+  const rows: ProductRow[] = listReadyProducts();
 
   const items: Item[] = rows.map((row) => {
     const days = daysUntil(row.expiration_date, todayUTC);

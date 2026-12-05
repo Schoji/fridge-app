@@ -4,6 +4,7 @@ import {
   getProduct,
   isValidDate,
   normalizeName,
+  productImageFiles,
   removeImageFile,
   toProduct,
 } from "@/lib/db";
@@ -36,7 +37,7 @@ export async function PATCH(request: NextRequest, { params }: Ctx) {
     if (!isValidDate(body.expiration_date)) {
       return NextResponse.json({ error: "Niepoprawna data ważności." }, { status: 400 });
     }
-    sets.push("expiration_date = ?");
+    sets.push("expiration_date = ?", "date_estimated = 0");
     values.push(body.expiration_date);
   }
   if (body.quantity !== undefined) {
@@ -66,6 +67,6 @@ export async function DELETE(_request: NextRequest, { params }: Ctx) {
   if (!row) return new NextResponse(null, { status: 204 });
 
   getDb().prepare("DELETE FROM products WHERE id = ?").run(id);
-  removeImageFile(row.image_file);
+  for (const file of productImageFiles(row)) removeImageFile(file);
   return new NextResponse(null, { status: 204 });
 }

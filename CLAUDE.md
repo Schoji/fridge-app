@@ -132,6 +132,27 @@ Opus; Hermes' `fallback_providers` still apply if Sonnet fails. Check what actua
 - Typical latency ~5–6 s. The form only overwrites fields the user hasn't typed into,
   and ignores answers for a photo that has since been replaced or removed.
 
+## Quick add from photos (`src/app/quick-add.tsx`, `src/lib/recognition-queue.ts`)
+
+The main way to add products: the + button opens the camera directly (`capture="environment"`),
+photos (max 3, same product) land in a bottom sheet, "Wyślij" / "Wyślij i następny" uploads them
+**without waiting for Hermes** — the upload runs in the background and "następny" reopens the camera
+right away (it must be called synchronously inside the tap). The manual `/add` form is still there
+("Wpisz ręcznie").
+
+- `POST /api/products` with only `image` fields (no `name`) saves a **pending** product
+  (`name`/`expiration_date` = `""`, first photo = `image_file`, extras in `pending_images` JSON)
+  and returns 202. `recognition-queue.ts` then reads the photos one product at a time
+  (3 attempts, 5/10 s apart), fills name/date/quantity, sets `status='ready'` and deletes the extra
+  photos. No date from Hermes → today + 7 days. `date_estimated=1` shows "≈ … · szacowana" on the card.
+- Nothing readable → `status='failed'`, photos kept; the card offers "Ponów"
+  (`POST /api/products/[id]/retry`).
+- The queue lives in the Next.js process (state on `globalThis`, one per process). Products left
+  pending by a restart are re-queued on the next `GET /api/products` (`resumePendingRecognitions`).
+- Columns `status`, `date_estimated`, `pending_images` are added by `getDb()` with
+  `ALTER TABLE` when missing. `/api/command` and `/api/fridge-status` only see `ready` products.
+- The main page polls every 1.5 s while anything is pending (otherwise 5 s).
+
 ## Command box (`/api/command`, `src/app/command-box.tsx`)
 
 A text field on the main page under the search ("zjadłem 2 skyry", "wywal majonez",
